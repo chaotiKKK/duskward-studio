@@ -5,6 +5,8 @@ android/app/build/
 android/.gradle/
 android/local.properties
 *.apk
+.signing/
+android/keystore.properties
 .env
 .DS_Store
 .research/
