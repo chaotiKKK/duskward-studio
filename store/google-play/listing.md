@@ -1,7 +1,7 @@
-# Google Play listing — Duskward Studio 1.0.9
+# Google Play listing — Duskward Studio 1.0.10
 
 Everything below is ready to paste into Play Console after the app is created.
-The signed Android App Bundle is `release/Duskward.Studio-1.0.9-release.aab`
+The signed Android App Bundle is `release/Duskward.Studio-1.0.10-release.aab`
 (local build output, not committed).
 
 ## App details
@@ -44,6 +44,16 @@ FEATURES
 • Screenshot export and share links that reopen your build
 • Touch controls made for phones
 • Automatic quality mode keeps play smooth on slower devices
+```
+
+## What's new (release notes for 1.0.10)
+
+```
+• Play actions now use one shared picker for the HUD button, the Space hint and the triggered clip
+• Space hint on first entering Play now shows the real action name, not a stale "Action" label
+• Play actions run for the exact clip duration for every custom creature, including mood actions
+• Added a browser test covering all 7 custom creatures: HUD label, Space hint, full action duration and return to idle
+• Web workflow now runs the browser test before the build
 ```
 
 ## What's new (release notes for 1.0.9)
@@ -94,7 +104,7 @@ Upload these before you submit:
 
 1. Create the app in Play Console with package name `com.duskward.studio`.
 2. Go to **Test and release → Production → Create new release**.
-3. Upload `release/Duskward.Studio-1.0.9-release.aab`.
+3. Upload `release/Duskward.Studio-1.0.10-release.aab`.
 4. Paste the release notes above under "What's new".
 5. Complete the store listing and forms, then submit for review.
 6. Google Play handles all future updates for Play installs. Keep the same upload key (`.signing/android-release.jks`) for every new bundle.

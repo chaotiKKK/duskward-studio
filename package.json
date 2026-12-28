@@ -1,6 +1,6 @@
 {
   "name": "duskward-studio",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "private": true,
   "type": "module",
   "description": "Duskward Studio recreation — prompt a creature, get a fully rigged and animated procedural three.js model.",
@@ -10,6 +10,7 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "test": "node --test tests/*.test.mjs",
+    "test:browser": "node --test tests/browser/*.test.mjs",
     "electron:dev": "electron .",
     "electron:build": "electron-builder --win --publish never"
   },

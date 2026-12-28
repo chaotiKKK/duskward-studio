@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MOODS, detectMood, pickMoodAction, pickActionClip, moodById } from '../src/creatures/moods.js';
+import { MOODS, detectMood, pickMoodAction, pickPlayAction, pickActionClip, moodById } from '../src/creatures/moods.js';
 
 const clipSets = {
   dragon: ['idle', 'walk', 'fly', 'fire', 'buffet', 'roar'].map((id) => ({ id, kind: id === 'idle' || id === 'walk' || id === 'fly' ? 'move' : 'action' })),
@@ -75,4 +75,41 @@ test('Play mode default action exists for every custom creature', () => {
 test('mood clip selection returns null when nothing matches', () => {
   assert.equal(pickMoodAction(adapterFor('ufo'), { mood: 'sleepy' }), null);
   assert.equal(pickMoodAction(adapterFor('ufo'), { mood: 'friendly' }), 'spin');
+});
+
+const playAdapter = (clips, extra = {}) => ({
+  kind: 'custom',
+  clips,
+  clipMap: new Map(clips.map((c) => [c.id, c])),
+  ...extra,
+});
+
+test('pickPlayAction returns the clip id, label and real clip duration', () => {
+  const ufo = playAdapter([
+    { id: 'hover', kind: 'idle', label: 'Hover', duration: 2.0 },
+    { id: 'fly', kind: 'move', label: 'Fly', duration: 1.2 },
+    { id: 'beam', kind: 'action', label: 'Tractor Beam', duration: 2.8 },
+    { id: 'spin', kind: 'action', label: 'Spin', duration: 2.4 },
+  ]);
+  assert.deepEqual(pickPlayAction(ufo, {}), { id: 'beam', label: 'Tractor Beam', duration: 2.8, custom: true });
+  assert.deepEqual(pickPlayAction(ufo, { mood: 'playful' }), { id: 'spin', label: 'Spin', duration: 2.4, custom: true });
+
+  const butterfly = playAdapter([
+    { id: 'idle', kind: 'idle', label: 'Hover', duration: 2.0 },
+    { id: 'flutter', kind: 'action', label: 'Flutter', duration: 2.2 },
+    { id: 'rest', kind: 'action', label: 'Rest', duration: 2.8 },
+  ]);
+  assert.deepEqual(pickPlayAction(butterfly, { mood: 'sleepy' }), { id: 'rest', label: 'Rest', duration: 2.8, custom: true });
+});
+
+test('pickPlayAction keeps the library action contract and handles no action', () => {
+  const lib = {
+    kind: 'library',
+    clips: [{ id: 'attack', action: 'attack', kind: 'action', label: 'Attack' }],
+    clipMap: new Map([['attack', { id: 'attack', label: 'Attack' }]]),
+    animal: { actions: ['attack', 'jump'] },
+  };
+  assert.deepEqual(pickPlayAction(lib, {}), { id: 'attack', label: 'Attack', duration: 1.75, custom: false });
+  assert.equal(pickPlayAction(playAdapter([{ id: 'hover', kind: 'idle' }]), {}), null);
+  assert.equal(pickPlayAction(null, {}), null);
 });

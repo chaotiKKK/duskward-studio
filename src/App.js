@@ -2,7 +2,7 @@ import { StudioWorld } from './studio/StudioWorld.js';
 import { LevelWorld, LEVEL_PRESETS, POND } from './level/LevelWorld.js';
 import { parsePrompt, HERO_PROMPT, SUGGESTIONS, levelFromPreset } from './creatures/recipe.js';
 import { createAdapter, clipLabel, fmt } from './creatures/Adapter.js';
-import { idleClipId, pickActionClip } from './creatures/clips.js';
+import { idleClipId } from './creatures/clips.js';
 import { buildPlan } from './creatures/plan.js';
 import { RenderMixin } from './render.js';
 import { FlowMixin } from './flow.js';

@@ -4,8 +4,8 @@ import { clipLabel, fmt } from './creatures/Adapter.js';
 import * as C from './constants.js';
 import { QUALITY_LEVELS } from './quality.js';
 import { getDailyChallenge, getDailyResult, getBest, formatDailyDate } from './challenge.js';
-import { pickMoodAction } from './creatures/moods.js';
-import { idleClipId, pickActionClip } from './creatures/clips.js';
+import { pickPlayAction } from './creatures/moods.js';
+import { idleClipId } from './creatures/clips.js';
 const { esc, ico, TOOL_DEFS, LEVEL_ROW_DEFS, DEFAULT_LOADING_TEXT } = C;
 
 export class RenderMixin {
@@ -427,6 +427,7 @@ export class RenderMixin {
     const rec = s.creatureRecipe || { name: a.recipe.name, prompt: a.recipe.prompt };
     const swimmer = !!a.info.swimmer;
     const best = getBest(rec, s.levelPreset);
+    const actionInfo = this.playActionInfo(a);
     return `
       <div class="left-head"><span class="overline">Play</span><button class="new-btn" type="button" data-action="new">${ico('plus')} New</button></div>
       ${this.promptBubble(rec.prompt)}
@@ -444,7 +445,7 @@ export class RenderMixin {
         <div class="kbd-row"><span class="kbd">S</span><span class="kbd">↓</span> Slow down / back up</div>
         <div class="kbd-row"><span class="kbd">A</span><span class="kbd">D</span> Turn left / right</div>
         <div class="kbd-row"><span class="kbd">Shift</span> Sprint — unlocks faster gaits</div>
-        <div class="kbd-row"><span class="kbd">Space</span> ${esc(this.playActionLabel)} action</div>
+        <div class="kbd-row"><span class="kbd">Space</span> ${esc(actionInfo.label)}</div>
         <div class="kbd-row"><span class="kbd">R</span> Restart at the trailhead</div>
         <div class="kbd-row"><span class="kbd">Esc</span> Exit back to the studio</div>
       </div>
@@ -522,20 +523,9 @@ export class RenderMixin {
 
   playActionInfo(a) {
     const rec = this.state.creatureRecipe || a.recipe;
-    const moodClip = pickMoodAction(a, rec);
-    if (moodClip) {
-      const c = a.clipMap && a.clipMap.get(moodClip);
-      return { id: moodClip, label: c ? c.label : clipLabel(moodClip) };
-    }
-    if (a.kind === 'custom') {
-      const c = pickActionClip(a.clips);
-      if (c) return { id: c.id, label: c.label || clipLabel(c.id) };
-      return { id: idleClipId(a.clips), label: 'Action' };
-    }
-    const c = a.clips.find((x) => x.kind === 'action' && x.action === 'attack') || a.clips.find((x) => x.kind === 'action');
-    if (c) return { id: c.action, label: c.label };
-    if (a.animal.actions && a.animal.actions.includes('jump')) return { id: 'jump', label: 'Jump' };
-    return { id: 'idle', label: 'Action' };
+    const act = pickPlayAction(a, rec);
+    if (act) return { id: act.id, label: act.label || clipLabel(act.id) };
+    return { id: idleClipId(a.clips), label: 'Action' };
   }
 
   renderPlayHud() {
@@ -598,7 +588,7 @@ export class RenderMixin {
     if (!a) return;
     let label = 'Idle';
     if (lw.actionTimer > 0 && s.playActionName) {
-      label = this.playActionLabel || clipLabel(s.playActionName);
+      label = a.clipMap?.get(s.playActionName)?.label || this.playActionLabel || clipLabel(s.playActionName);
     } else {
       const c = a.clipMap.get(lw.currentMoveClip);
       if (c) label = c.label;

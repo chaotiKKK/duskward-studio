@@ -48,6 +48,7 @@ export const MOODS = [
   },
 ];
 
+import { pickActionClip, clipDuration } from './clips.js';
 export { ACTION_PREFERENCE, pickActionClip } from './clips.js';
 
 export function detectMood(text) {
@@ -61,6 +62,31 @@ export function moodById(id) {
 }
 
 /** First mood clip/action the built creature can play, or null when none match. */
+export function pickPlayAction(adapter, recipe) {
+  if (!adapter) return null;
+  const moodClip = pickMoodAction(adapter, recipe);
+  if (adapter.kind === 'custom') {
+    const clips = adapter.clips || [];
+    const def = pickActionClip(clips);
+    const id = moodClip || (def && def.id);
+    if (!id) return null;
+    const c = clips.find((x) => x.id === id) || adapter.clipMap?.get(id);
+    if (!c) return null;
+    return { id, label: c.label || id, duration: clipDuration(clips, id, 1.75), custom: true };
+  }
+  const clips = adapter.clips || [];
+  if (moodClip) {
+    const c = adapter.clipMap?.get(moodClip) || clips.find((x) => x.action === moodClip);
+    const duration = ['sleep', 'lie', 'loaf', 'sit'].includes(moodClip) ? 4.0 : 1.75;
+    return { id: moodClip, label: c?.label || moodClip, duration, custom: false };
+  }
+  const acts = adapter.animal?.actions || [];
+  const c = clips.find((x) => x.kind === 'action' && x.action === 'attack') || clips.find((x) => x.kind === 'action');
+  if (c) return { id: c.action || c.id, label: c.label, duration: 1.75, custom: false };
+  if (acts.includes('jump')) return { id: 'jump', label: 'Jump', duration: 1.75, custom: false };
+  return null;
+}
+
 export function pickMoodAction(adapter, recipe) {
   if (!adapter || !recipe || !recipe.mood) return null;
   const mood = moodById(recipe.mood);

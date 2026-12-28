@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import * as U from '../creatures/custom/utils.js';
 import { DEFAULT_QUALITY } from '../quality.js';
-import { pickMoodAction } from '../creatures/moods.js';
-import { pickActionClip, idleClipId, clipDuration } from '../creatures/clips.js';
+import { pickPlayAction } from '../creatures/moods.js';
+import { idleClipId } from '../creatures/clips.js';
 
 export const LEVEL_PRESETS = {
   sunset: {
@@ -820,29 +820,12 @@ export class LevelWorld {
     const a = this.adapter;
     if (!a) return null;
     if (this.actionTimer > 0) return null;
-    let name = null;
-    const moodClip = pickMoodAction(a, a.recipe);
-    if (moodClip) {
-      if (a.kind === 'custom') {
-        const c = a.clips.find((x) => x.id === moodClip);
-        if (c) { a.playAction(c.id); this.currentMoveClip = c.id; this.actionTimer = c.duration || 1.75; return c.id; }
-      } else {
-        a.playAction(moodClip);
-        this.actionTimer = ['sleep', 'lie', 'loaf', 'sit'].includes(moodClip) ? 4.0 : 1.75;
-        return moodClip;
-      }
-    }
-    if (a.kind === 'custom') {
-      const c = pickActionClip(a.clips);
-      if (c) { name = c.id; a.playAction(c.id); this.currentMoveClip = c.id; this.actionTimer = clipDuration(a.clips, c.id, 1.75); }
-    } else {
-      const acts = a.animal.actions;
-      const c = a.clips.find((x) => x.kind === 'action' && x.action === 'attack') || a.clips.find((x) => x.kind === 'action');
-      if (c) { name = c.action; a.playAction(c.action); }
-      else if (acts.includes('jump')) { name = 'jump'; a.playAction('jump'); }
-    }
-    if (name && a.kind !== 'custom') this.actionTimer = 1.75;
-    return name;
+    const act = pickPlayAction(a, a.recipe);
+    if (!act) return null;
+    a.playAction(act.id);
+    if (a.kind === 'custom') this.currentMoveClip = act.id;
+    this.actionTimer = act.duration;
+    return act.id;
   }
 
   pickMoveClip(adapter, speed) {
