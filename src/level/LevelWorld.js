@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import * as U from '../creatures/custom/utils.js';
 import { DEFAULT_QUALITY } from '../quality.js';
-import { pickMoodAction } from '../creatures/moods.js';
+import { pickMoodAction, pickActionClip } from '../creatures/moods.js';
 
 export const LEVEL_PRESETS = {
   sunset: {
@@ -831,8 +831,7 @@ export class LevelWorld {
       }
     }
     if (a.kind === 'custom') {
-      const pref = ['attack', 'fire', 'strike', 'flutter', 'buffet'];
-      const c = a.clips.find((x) => pref.includes(x.id));
+      const c = pickActionClip(a.clips);
       if (c) { name = c.id; a.playAction(c.id); this.currentMoveClip = c.id; }
     } else {
       const acts = a.animal.actions;
@@ -848,16 +847,11 @@ export class LevelWorld {
     const moves = adapter.clips.filter((c) => c.kind === 'move');
     if (!moves.length || speed < 0.08) return 'idle';
     if (adapter.kind === 'custom') {
-      // custom creatures: choose by name heuristics
-      const byId = Object.fromEntries(moves.map((m) => [m.id, m]));
-      if (byId.fly && speed > (byId.walk?.speed || 1) * 1.25) return 'fly';
-      if (byId.gallop && speed > (byId.walk?.speed || 1) * 1.35) return 'gallop';
-      if (byId.fly && byId.fly.fly && adapter.recipe.custom === 'butterfly') return 'glide';
-      if (byId.walk && byId.walk.speed && speed > byId.walk.speed * 2.0 && moves.length > 1) {
-        const fast = moves.find((m) => m.speed > (byId.walk.speed || 1) * 1.3);
-        if (fast) return fast.id;
-      }
-      return byId.walk ? 'walk' : moves[0].id;
+      // custom creatures: pick the fastest gait the current speed can carry
+      const sorted = [...moves].sort((x, y) => (x.speed || 1) - (y.speed || 1));
+      let best = sorted[0];
+      for (const m of sorted) if (speed >= (m.speed || 1) * 0.82) best = m;
+      return best.id;
     }
     // library: follow() selects the gait from speed. No explicit clip changes needed, but show a matching label.
     let best = moves[0];

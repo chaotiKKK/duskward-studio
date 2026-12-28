@@ -3,8 +3,11 @@ import { Dragon } from './custom/Dragon.js';
 import { RobotDog } from './custom/RobotDog.js';
 import { Mantis } from './custom/Mantis.js';
 import { Butterfly } from './custom/Butterfly.js';
+import { Android } from './custom/Android.js';
+import { Alien } from './custom/Alien.js';
+import { Ufo } from './custom/Ufo.js';
 
-const CUSTOM_CLASSES = { dragon: Dragon, robot: RobotDog, mantis: Mantis, butterfly: Butterfly };
+const CUSTOM_CLASSES = { dragon: Dragon, robot: RobotDog, mantis: Mantis, butterfly: Butterfly, android: Android, alien: Alien, ufo: Ufo };
 
 const GAIT_ORDER = ['walk', 'trot', 'canter', 'gallop', 'sprint', 'bound', 'halfbound', 'run', 'scuttle', 'slither', 'crawl', 'hop', 'shuffle'];
 const ACTION_ORDER = ['roar', 'attack', 'hit', 'pounce', 'strike', 'burst', 'groom', 'greet', 'rear', 'playbow', 'scurry', 'croak', 'stalk', 'sniff', 'listen', 'dig', 'box', 'periscope', 'binky', 'alert', 'bleat', 'grunt', 'frolic', 'loaf', 'knead', 'slowblink', 'swish', 'shake', 'moo', 'chew', 'lick', 'wallow', 'root'];
@@ -80,7 +83,8 @@ export class Adapter {
       c.clips.forEach((cl) => this.clipMap.set(cl.id, cl));
       this.info = {
         radius: c.info.radius, center: c.info.center.clone(), camAz: c.info.camAz ?? 0.62, camEl: c.info.camEl ?? 0.26,
-        flyY: c.info.flyY || 0, bbox: null, heightCm: 0, lengthCm: 0,
+        flyY: c.info.flyY || 0, bbox: c.info.bbox || null,
+        heightCm: c.info.heightCm || 0, lengthCm: c.info.lengthCm || 0, widthCm: c.info.widthCm || 0,
       };
       this.stats = { ...c.stats, strands: 0, bones: c.stats.joints };
       this.group.add(this.overlay);
@@ -135,7 +139,7 @@ export class Adapter {
     const ordered = [];
     for (const n of ACTION_ORDER) if (avail.includes(n)) ordered.push(n);
     for (const n of avail) if (!ordered.includes(n)) ordered.push(n);
-    for (const n of ordered.slice(0, 5)) {
+    for (const n of ordered.slice(0, 7)) {
       clips.push({ id: n, label: clipLabel(n), kind: 'action', action: n, duration: 2.4 });
     }
     this.clips = clips;

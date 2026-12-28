@@ -8,45 +8,57 @@ export const MOODS = [
     id: 'playful', label: 'Playful',
     re: W('playful|happy|cheerful|joyful|excited|bouncy|energetic|lively|jolly|merry|frisky|silly|goofy|funny|clumsy|derpy|frolicking'),
     library: ['playbow', 'frolic', 'binky', 'jump', 'pounce', 'thump', 'greet', 'attack'],
-    custom: ['flutter', 'buffet', 'display', 'attack', 'strike'],
+    custom: ['bark', 'wave', 'spin', 'clean', 'flutter', 'buffet', 'display'],
   },
   {
     id: 'friendly', label: 'Friendly',
     re: W('friendly|gentle|sweet|affectionate|peaceful|serene|tame|kind|docile|loving|cuddly|social|calm|content'),
     library: ['greet', 'slowblink', 'groom', 'nuzzle', 'bleat', 'loaf', 'frolic', 'jump'],
-    custom: ['flutter', 'display', 'buffet'],
+    custom: ['wave', 'bark', 'clean', 'psi', 'flutter', 'display', 'buffet', 'spin'],
   },
   {
     id: 'fierce', label: 'Fierce',
     re: W('fierce|angry|mad|aggressive|ferocious|savage|wild|dangerous|vicious|mean|grumpy|hostile|deadly|furious|raging|predator|hunting|snarling'),
     library: ['attack', 'roar', 'rear', 'strike', 'pounce', 'jump'],
-    custom: ['fire', 'attack', 'strike', 'buffet'],
+    custom: ['roar', 'shriek', 'threat', 'attack', 'fire', 'strike', 'beam', 'bark', 'buffet', 'spin'],
   },
   {
     id: 'sleepy', label: 'Sleepy',
     re: W('sleepy|tired|lazy|drowsy|snoozy|dreamy|sluggish|weary|relaxed|asleep|sleeping|snoozing'),
     library: ['sleep', 'lie', 'loaf', 'yawn', 'slowblink', 'sit'],
-    custom: [],
+    custom: ['rest'],
   },
   {
     id: 'curious', label: 'Curious',
     re: W('curious|inquisitive|alert|watchful|nosy|shy|timid|nervous|wary|cautious|scared|startled|wide-eyed'),
     library: ['sniff', 'listen', 'alert', 'periscope', 'stalk', 'slowblink', 'jump'],
-    custom: ['display', 'flutter', 'buffet'],
+    custom: ['scan', 'psi', 'bark', 'clean', 'flutter', 'spin', 'display', 'buffet'],
   },
   {
     id: 'proud', label: 'Proud',
     re: W('proud|majestic|regal|royal|noble|elegant|heroic|brave|fearless|mighty|stately|dignified|kingly|queenly'),
     library: ['roar', 'rear', 'standup', 'display', 'alert', 'stomp', 'neigh', 'bleat', 'moo', 'strike'],
-    custom: ['display', 'fire', 'buffet'],
+    custom: ['roar', 'shriek', 'beam', 'wave', 'threat', 'display', 'fire', 'buffet', 'spin'],
   },
   {
     id: 'spooky', label: 'Spooky',
     re: W('spooky|scary|creepy|eerie|haunted|ghostly|menacing|sinister|ominous|mysterious'),
     library: ['stalk', 'attack', 'roar', 'strike', 'hit', 'sniff'],
-    custom: ['fire', 'strike', 'attack', 'flutter'],
+    custom: ['shriek', 'psi', 'threat', 'beam', 'roar', 'strike', 'attack', 'flutter'],
   },
 ];
+
+// Default action priority when no mood clip applies (Play mode Space key).
+export const ACTION_PREFERENCE = ['attack', 'fire', 'strike', 'roar', 'shriek', 'beam', 'wave', 'scan', 'flutter', 'bark', 'buffet', 'spin', 'rest', 'psi', 'threat', 'display', 'clean'];
+
+export function pickActionClip(clips) {
+  const list = clips || [];
+  for (const id of ACTION_PREFERENCE) {
+    const c = list.find((x) => x.kind === 'action' && x.id === id);
+    if (c) return c;
+  }
+  return list.find((x) => x.kind === 'action') || null;
+}
 
 export function detectMood(text) {
   const t = String(text || '').toLowerCase();

@@ -1,0 +1,133 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parsePrompt, SUGGESTIONS } from '../src/creatures/recipe.js';
+
+const cases = [
+  // library favourites and traits
+  ['a snow leopard with thick winter fur, pale eyes and a long tail', 'snowleopard', 'Snow leopard'],
+  ['make me a tiny field mouse', 'rat', 'Tiny field mouse'],
+  ['a fluffy grey cat with white socks and blue eyes', 'cat', 'Fluffy grey cat'],
+  ['a red panda', 'fox', 'Red panda'],
+  ['a penguin', 'chicken', 'Penguin'],
+  ['a whale', 'shark', 'Humpback whale'],
+  ['a giant panda', 'bear', 'Giant panda'],
+  ['a red deer', 'deer', 'Deer'],
+  ['a wolf', 'wolf', 'Wolf'],
+  ['an arctic fox', 'fox', 'Arctic fox'],
+  // custom showpieces and palettes
+  ['a dragon with dark red wings', 'dragon', 'Dragon'],
+  ['a pink dragon with silver horns', 'dragon', 'Rose dragon'],
+  ['a storm dragon', 'dragon', 'Storm dragon'],
+  ['a rusty robot dog', 'robot', 'Rusty robot dog'],
+  ['a chrome robot dog', 'robot', null],
+  ['a jade robot dog', 'robot', null],
+  ['a crimson robot dog', 'robot', null],
+  ['a praying mantis', 'mantis', 'Praying mantis'],
+  ['a gold mantis', 'mantis', null],
+  ['a violet mantis', 'mantis', null],
+  ['a monarch butterfly', 'butterfly', 'Monarch butterfly'],
+  ['an ocean blue butterfly', 'butterfly', 'Ocean blue butterfly'],
+  ['an amber butterfly', 'butterfly', 'Amber butterfly'],
+  ['a firefly', 'butterfly', 'Firefly'],
+  ['a dragonfly', 'butterfly', 'Dragonfly'],
+  ['a moth', 'butterfly', 'Moth'],
+  ['a honey bee', 'butterfly', 'Honey bee'],
+  ['a gleaming flying saucer with glowing lights', 'ufo', 'Flying saucer'],
+  ['an alien queen with violet skin', 'alien', 'Alien queen'],
+  ['a green alien', 'alien', null],
+  ['a rose-gold gynoid', 'android', 'Rose-gold gynoid'],
+  ['a jade gynoid', 'android', 'Jade gynoid'],
+  ['a cyborg', 'android', null],
+  ['a mech', 'android', null],
+  ['a robot', 'android', null],
+  ['a friendly monster', 'dragon', null],
+  ['an insect', 'mantis', null],
+  ['a phoenix', 'dragon', 'Phoenix'],
+  ['a stegosaurus', 'dragon', 'Stegosaurus'],
+  ['a grasshopper', 'mantis', 'Grasshopper'],
+  // female names and routes
+  ['a lioness', 'lion', 'Lioness'],
+  ['a tigress', 'snowleopard', 'Tigress'],
+  ['a vixen', 'fox', 'Vixen'],
+  ['a female red fox', 'fox', 'Vixen'],
+  ['a doe', 'deer', 'Doe'],
+  ['a dragon queen', 'dragon', 'Dragon queen'],
+  ['a dragoness', 'dragon', null],
+  // compound names must win over their first word
+  ['an elephant beetle', 'spider', 'Elephant beetle'],
+  ['a rhino beetle', 'spider', 'Rhinoceros beetle'],
+  ['a stag beetle', 'spider', 'Stag beetle'],
+  ['a tiger beetle', 'spider', 'Tiger beetle'],
+  ['an ant lion', 'spider', 'Antlion'],
+  ['a bat-eared fox', 'fox', 'Bat-eared fox'],
+  ['a camel spider', 'spider', 'Camel spider'],
+  ['a seal point cat', 'cat', 'Seal point cat'],
+  ['a siamese cat', 'cat', 'Seal point cat'],
+  ['a siamese kitten', 'cat', 'Seal point kitten'],
+  // sloth bear must stay a bear, not a sloth
+  ['a sloth bear', 'bear', 'Sloth bear'],
+  // relatives keep honest names and approximation flags
+  ['an elephant', 'cow', 'Elephant'],
+  ['a woolly mammoth', 'cow', 'Woolly mammoth'],
+  ['a capybara', 'rat', 'Capybara'],
+  ['a kangaroo', 'rabbit', 'Kangaroo'],
+  ['a seal', 'shark', 'Seal'],
+  ['an ostrich', 'chicken', 'Ostrich'],
+  ['a turtle', 'snake', 'Turtle'],
+  ['a jellyfish', 'spider', 'Jellyfish'],
+];
+
+for (const [prompt, species, name] of cases) {
+  test(`parsePrompt: ${prompt}`, () => {
+    const rec = parsePrompt(prompt);
+    assert.equal(rec.species || rec.custom, species);
+    if (name) assert.equal(rec.name, name);
+  });
+}
+
+test('relative reskins are flagged as approximations', () => {
+  for (const prompt of ['an elephant', 'a capybara', 'a kangaroo', 'an elephant beetle', 'an ant lion', 'a bat-eared fox', 'a camel spider', 'a turtle']) {
+    const rec = parsePrompt(prompt);
+    assert.equal(rec.approximate, true, prompt);
+    assert.equal(typeof rec.approximateSpecies, 'string', prompt);
+  }
+});
+
+test('cat colourpoint variants use grey coat with blue eyes', () => {
+  const rec = parsePrompt('a seal point cat');
+  assert.equal(rec.options.variant, 'grey');
+  assert.equal(rec.options.overrides.eye, 'blue');
+  assert.equal(rec.approximate, undefined);
+});
+
+test('compound prompts are not approximated as their first word', () => {
+  assert.equal(parsePrompt('an elephant beetle').name, 'Elephant beetle');
+  assert.equal(parsePrompt('a rhino beetle').name, 'Rhinoceros beetle');
+  assert.equal(parsePrompt('a tiger beetle').name, 'Tiger beetle');
+  assert.equal(parsePrompt('an ant lion').name, 'Antlion');
+  assert.equal(parsePrompt('a bat-eared fox').species, 'fox');
+  assert.equal(parsePrompt('a seal point cat').species, 'cat');
+});
+
+test('suggestions avoid impossible feature claims and keep hero order', () => {
+  assert.equal(SUGGESTIONS[0], 'a snow leopard with thick winter fur, pale eyes and a long tail');
+  assert.equal(SUGGESTIONS[9], 'build me a forest path through ruined stone arches at sunset');
+  assert.ok(!SUGGESTIONS.some((s) => /feathery wings/.test(s)));
+  const pink = parsePrompt(SUGGESTIONS[13]);
+  assert.equal(pink.custom, 'dragon');
+  assert.equal(pink.palette, 'rose');
+});
+
+test('suggestions parse to valid creatures or levels', () => {
+  for (const s of SUGGESTIONS) {
+    const rec = parsePrompt(s);
+    assert.ok(rec.kind === 'creature' || rec.kind === 'level', s);
+    if (rec.kind === 'creature') assert.ok(rec.species || rec.custom, s);
+  }
+});
+
+test('levels still parse when no creature is named', () => {
+  const rec = parsePrompt('build me a forest path through ruined stone arches at sunset');
+  assert.equal(rec.kind, 'level');
+  assert.equal(rec.preset, 'sunset');
+});

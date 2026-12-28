@@ -139,6 +139,48 @@ export class CustomCreature {
     this.applyRepExtras(rep);
   }
 
+  /**
+   * Count triangles/parts and fit the camera info to the real mesh bounds. Every
+   * hand-built creature calls this after construction so tall or wide builds are
+   * never cropped, and so plan stats match the rendered geometry.
+   */
+  calcStats({ frame = true } = {}) {
+    let tris = 0, parts = 0;
+    const fx = new Set(this.fxGroups || []);
+    const isFx = (o) => { for (let p = o; p; p = p.parent) if (fx.has(p)) return true; return false; };
+    const box = new THREE.Box3();
+    const tmp = new THREE.Box3();
+    this.root.updateMatrixWorld(true);
+    this.root.traverse((o) => {
+      if (!o.isMesh || !o.geometry) return;
+      if (o.userData.noStage || isFx(o)) return;
+      parts++;
+      const g = o.geometry;
+      const n = g.index ? g.index.count : g.attributes.position?.count || 0;
+      tris += Math.floor(n / 3);
+      if (!g.boundingBox) g.computeBoundingBox();
+      if (g.boundingBox) {
+        tmp.copy(g.boundingBox).applyMatrix4(o.matrixWorld);
+        box.union(tmp);
+      }
+    });
+    this.stats = { triangles: tris, joints: this.rigPoints.length, parts, shells: 0 };
+    if (frame && !box.isEmpty()) {
+      const c = box.getCenter(new THREE.Vector3());
+      const sz = box.getSize(new THREE.Vector3());
+      const halfH = sz.y * 0.5;
+      const horiz = 0.5 * Math.hypot(sz.x, sz.z);
+      this.info.center.copy(c);
+      // Fit the full height with margin, and the horizontal footprint for a 4:3 window.
+      this.info.radius = Math.max(0.25, halfH * 1.25, horiz * 0.95);
+      this.info.heightCm = sz.y * 100;
+      this.info.lengthCm = sz.z * 100;
+      this.info.widthCm = sz.x * 100;
+      this.info.bbox = { minX: box.min.x, maxX: box.max.x, minY: box.min.y, maxY: box.max.y, minZ: box.min.z, maxZ: box.max.z };
+    }
+    return this.stats;
+  }
+
   applyRepExtras(_rep) {}
   setFxVisible(on) {
     this.effectsEnabled = on;

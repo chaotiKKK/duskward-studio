@@ -383,9 +383,14 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius
   display: flex; align-items: center; gap: 3px; padding: 6px; border-radius: 16px;
   background: rgba(12, 14, 19, 0.82); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
   border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
-  max-width: calc(100% - 40px); overflow-x: auto; scrollbar-width: none; transition: bottom 0.4s, opacity 0.3s;
+  max-width: calc(100% - 40px); overflow-x: auto; padding-bottom: 6px;
+  scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+  transition: bottom 0.4s, opacity 0.3s;
 }
-.dock::-webkit-scrollbar { display: none; }
+.dock::-webkit-scrollbar { display: block; height: 5px; }
+.dock::-webkit-scrollbar-track { background: transparent; }
+.dock::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 999px; }
+.dock::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.32); }
 .dock.hidden { opacity: 0; pointer-events: none; transform: translateX(-50%) translateY(8px); }
 .dock-label { display: flex; align-items: center; height: 28px; padding: 0 11px 0 12px; margin-right: 3px; border-right: 1px solid rgba(255, 255, 255, 0.075); font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; color: #636b80; font-weight: 600; white-space: nowrap; }
 .clip-btn {

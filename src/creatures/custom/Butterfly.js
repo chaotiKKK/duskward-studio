@@ -35,6 +35,14 @@ const PALETTES = {
     name: 'Emerald Birdwing', base: '#1c8f5a', mid: '#4fd98b', deep: '#0f5a38', edge: '#07180f', vein: '#0b2216', dot: '#dcffe9',
     body: '#15231b', bodyAccent: '#6fc493', eye: '#0a120d', eyeGlow: '#123a24', fuzz: '#23382b', sparkle: '#9dffc4',
   },
+  amber: {
+    name: 'Amber Ember', base: '#e08a1f', mid: '#ffc44d', deep: '#a85610', edge: '#1c1108', vein: '#2a1a0a', dot: '#fff1c4',
+    body: '#2a1c10', bodyAccent: '#f2b24a', eye: '#120c06', eyeGlow: '#4a2a08', fuzz: '#46301a', sparkle: '#ffd98a',
+  },
+  ocean: {
+    name: 'Ocean Azure', base: '#1f9fb8', mid: '#5fe0e8', deep: '#126378', edge: '#07181e', vein: '#0a2028', dot: '#e6fcff',
+    body: '#122228', bodyAccent: '#6fc9d8', eye: '#081014', eyeGlow: '#0e3a4a', fuzz: '#1e3a42', sparkle: '#a8f4ff',
+  },
 };
 
 function makeButterflyWingTexture(kind, pal, seed = 3) {
@@ -200,13 +208,14 @@ export class Butterfly extends CustomCreature {
         { id: 'idle', label: 'Idle', kind: 'idle' },
         { id: 'glide', label: 'Glide', kind: 'move', speed: 1.5, fly: true },
         { id: 'flutter', label: 'Flutter', kind: 'action', duration: 2.2 },
+        { id: 'rest', label: 'Rest', kind: 'action', duration: 2.8 },
       ],
       radius: 1.02, center: new THREE.Vector3(0, 1.18, 0.03), flyY: 1.05, size,
     });
     this.info.camAz = 0.26;
     this.info.camEl = 0.18;
     this.palette = pal;
-    this.wGlide = 0; this.wFlutter = 0;
+    this.wGlide = 0; this.wFlutter = 0; this.wRest = 0;
     this.jointSize = 0.028;
     this.effectsEnabled = true;
     this.hoverBase = 1.16;
@@ -238,10 +247,12 @@ export class Butterfly extends CustomCreature {
 
     this.buildBody();
     this.buildWings();
+    this.buildDetails();
     this.buildMotes();
     this.setupRig();
     this.collectMeshes();
-    this.calcInfo();
+    this.model.position.y = this.hoverBase;
+    this.calcStats();
     this.applyView({ rep: 'final' });
     this.update(0);
   }
@@ -318,6 +329,19 @@ export class Butterfly extends CustomCreature {
     }
   }
 
+  buildDetails() {
+    // swallowtail wing tails, extra wing spots and a fluffy thorax collar
+    for (const w of this.wings) {
+      const s = w.side;
+      w.pivot.add(U.curveTube([[s * 0.4, -0.32, 0.0], [s * 0.46, -0.48, -0.02], [s * 0.5, -0.64, -0.04]], (t) => 0.02 * Math.pow(1 - t, 0.8) + 0.003, this.accentMat, { tubular: 12, radial: 6 }));
+      w.pivot.add(U.sphere(0.032, this.accentMat, { pos: [s * 0.46, 0.36, 0.042], scale: [1.6, 0.25, 1.3], ws: 12, hs: 8 }));
+      w.pivot.add(U.sphere(0.022, this.accentMat, { pos: [s * 0.62, 0.29, 0.04], scale: [1.5, 0.25, 1.2], ws: 12, hs: 8 }));
+      w.pivot.add(U.sphere(0.02, this.fuzzMat, { pos: [s * 0.3, -0.24, 0.02], scale: [1.4, 0.3, 1.1], ws: 10, hs: 6 }));
+    }
+    this.bodyGroup.add(U.sphere(0.05, this.fuzzMat, { pos: [0, 0.135, -0.005], scale: [1.35, 0.6, 1.1] }));
+    this.bodyGroup.add(U.sphere(0.035, this.accentMat, { pos: [0, -0.6, 0.13], scale: [1.0, 1.2, 0.8], ws: 10, hs: 8 }));
+  }
+
   buildMotes() {
     const count = 46;
     const geo = new THREE.BufferGeometry();
@@ -358,18 +382,6 @@ export class Butterfly extends CustomCreature {
     this.rigPoints = pts; this.rigPointNames = names; this.rigBones = bones;
   }
 
-  calcInfo() {
-    let tris = 0, parts = 0;
-    this.root.traverse((o) => {
-      if (!o.isMesh || !o.geometry) return;
-      parts++;
-      const g = o.geometry;
-      const n = g.index ? g.index.count : g.attributes.position?.count || 0;
-      tris += Math.floor(n / 3);
-    });
-    this.stats = { triangles: tris, joints: this.rigPoints.length, parts, shells: 0 };
-  }
-
   update(dt) {
     dt = Math.min(dt, 0.05);
     this.time += dt; this.clipTime += dt;
@@ -377,24 +389,27 @@ export class Butterfly extends CustomCreature {
     const k = Math.min(1, dt * 4.5);
     this.wGlide += ((clip === 'glide' ? 1 : 0) - this.wGlide) * k;
     const flutNow = clip === 'flutter' && this.clipTime < 2.2;
+    const restNow = clip === 'rest' && this.clipTime < 2.8;
     this.wFlutter += ((flutNow ? 1 : 0) - this.wFlutter) * Math.min(1, dt * 6);
+    this.wRest += ((restNow ? 1 : 0) - this.wRest) * Math.min(1, dt * 4);
     const wG = this.wGlide, wF = this.wFlutter;
+    const restEnv = restNow ? Math.sin(Math.min(1, this.clipTime / 2.8) * Math.PI) * this.wRest : 0;
 
     // flap cycles: slow majestic idle, flat glide with tiny corrections, frantic flutter
     const idlePh = t * 6.4;
     const glidePh = t * 2.1;
     const flutPh = t * 14.5;
     // blend phases by weights (sum of weights may exceed 1; normalize for phase only)
-    const idleW = Math.max(0, 1 - wG - wF);
-    const flap = Math.sin(idlePh) * 0.82 * idleW + Math.sin(glidePh) * (0.1 + 0.05 * Math.sin(t * 0.7)) * wG + Math.sin(flutPh) * 1.02 * wF;
-    const pitch = -0.02 + Math.sin(t * 2.3) * 0.06 * idleW + 0.42 * wG + (0.14 + Math.sin(t * 3.4) * 0.08) * wF;
+    const idleW = Math.max(0, 1 - wG - wF - restEnv);
+    const flap = Math.sin(idlePh) * 0.82 * idleW + Math.sin(glidePh) * (0.1 + 0.05 * Math.sin(t * 0.7)) * wG + Math.sin(flutPh) * 1.02 * wF + restEnv * (1.12 + Math.sin(t * 1.8) * 0.05);
+    const pitch = -0.02 + Math.sin(t * 2.3) * 0.06 * idleW + 0.42 * wG + (0.14 + Math.sin(t * 3.4) * 0.08) * wF + 0.2 * restEnv;
     const hover = Math.sin(t * 2.3) * 0.055 * idleW + Math.sin(t * 1.3) * 0.05 * wG + (Math.sin(t * 4.4) * 0.1 + 0.04) * wF;
 
-    this.model.position.y = this.hoverBase + hover;
+    this.model.position.y = this.hoverBase + hover - 0.42 * restEnv;
     this.model.position.z = Math.sin(t * 0.9) * 0.02 * idleW;
     this.model.rotation.x = pitch;
     this.model.rotation.z = Math.sin(t * 1.8) * 0.035 * idleW + Math.sin(t * 5.6) * 0.06 * wF + Math.sin(t * 0.9) * 0.03 * wG;
-    this.model.rotation.y = Math.sin(t * 0.8) * 0.05 * idleW + Math.sin(t * 1.6) * 0.04 * wF;
+    this.model.rotation.y = Math.sin(t * 0.8) * 0.05 * idleW + Math.sin(t * 1.6) * 0.04 * wF + Math.sin(t * 0.5) * 0.02 * restEnv;
 
     for (const w of this.wings) {
       const s = w.side;
@@ -403,7 +418,7 @@ export class Butterfly extends CustomCreature {
       // during flutter add sweeping asymmetry
       const sweep = Math.sin(t * 7.25 + s * 0.6) * 0.07 * wF;
       w.pivot.rotation.y = -s * ang;
-      w.pivot.rotation.z = s * (0.035 * Math.sin(t * 1.9) * idleW + 0.1 * Math.sin(t * 6.4 - 0.4) * idleW) + sweep;
+      w.pivot.rotation.z = s * (0.035 * Math.sin(t * 1.9) * idleW + 0.1 * Math.sin(t * 6.4 - 0.4) * idleW) + sweep - s * 0.32 * restEnv;
       // hind wing lags a little so the two overlap naturally
       w.hind.rotation.y = s * (Math.sin(idlePh - 0.55) * 0.16 * idleW + Math.sin(flutPh - 0.5) * 0.2 * wF + Math.sin(glidePh - 0.4) * 0.03 * wG);
       w.pivot.rotation.x = s * (0.05 * Math.sin(t * 2.1) * idleW + 0.12 * wG);

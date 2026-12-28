@@ -1,7 +1,7 @@
-# Google Play listing — Duskward Studio 1.0.7
+# Google Play listing — Duskward Studio 1.0.8
 
 Everything below is ready to paste into Play Console after the app is created.
-The signed Android App Bundle is `release/Duskward.Studio-1.0.7-release.aab`
+The signed Android App Bundle is `release/Duskward.Studio-1.0.8-release.aab`
 (local build output, not committed).
 
 ## App details
@@ -34,8 +34,9 @@ Every day has one fixed creature and level for everyone. Beat your best time and
 FEATURES
 • Prompt-to-creature forge with a live build replay
 • A large bestiary: big cats, canines, rodents, mustelids, birds, reptiles, sea life and more
-• Hand-coded dragon, robot dog, mantis and butterfly, plus dinosaur and phoenix builds
+• Hand-coded dragon, robot dog, mantis, butterfly, android, alien and flying saucer, plus dinosaur and phoenix builds
 • Many colours, sizes from tiny to giant, and moods like playful, fierce or sleepy
+• Dozens of library relatives (elephant, capybara, kangaroo, beetles and more), each marked when it is an approximation
 • Five level moods: sunset, moonlit, dawn, snow and autumn ruins
 • Rune shard hunt with personal best times and a daily challenge
 • Export a creature as a GLB model for Blender or 3D viewers
@@ -45,13 +46,17 @@ FEATURES
 • Automatic quality mode keeps play smooth on slower devices
 ```
 
-## What's new (release notes for 1.0.7)
+## What's new (release notes for 1.0.8)
 
 ```
-• Export a creature as a GLB model (static mesh with colours and textures)
-• Record a 6 s turntable video of the creature in the studio
-• Record a 6 s clip of the selected animation, or a 7 s play clip in Play mode
-• Export buttons in the Model, Animate and Play panels; save or share the files
+• New hand-coded showpieces: poseable android, big-headed alien and queen, and a flying saucer with tractor beam
+• New clips: dragon roar, robot dog bark, mantis clean and threat poses, butterfly rest
+• New palettes for dragon, robot dog, mantis, butterfly, android, alien and saucer
+• Female variants and names, plus new library relatives such as elephant, capybara, kangaroo and beetles
+• Approximations are now labelled in the toast, plan summary and build facts
+• Fixed compound prompts (seal point cat, elephant beetle, ant lion, bat-eared fox)
+• Fixed camera framing for tall builds and Play mode actions for every custom creature
+• Animate dock now scrolls to the active clip and shows a scrollbar
 ```
 
 ## Graphics checklist for Play Console
@@ -77,7 +82,7 @@ Upload these before you submit:
 
 1. Create the app in Play Console with package name `com.duskward.studio`.
 2. Go to **Test and release → Production → Create new release**.
-3. Upload `release/Duskward.Studio-1.0.7-release.aab`.
+3. Upload `release/Duskward.Studio-1.0.8-release.aab`.
 4. Paste the release notes above under "What's new".
 5. Complete the store listing and forms, then submit for review.
 6. Google Play handles all future updates for Play installs. Keep the same upload key (`.signing/android-release.jks`) for every new bundle.

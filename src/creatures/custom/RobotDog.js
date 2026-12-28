@@ -9,6 +9,8 @@ const PALETTES = {
   copper: { base: '#9a5a2b', dark: '#2e1c12', patina: '#3f6a5d', accent: '#e0a05a', plate: '#a8622e', plateDark: '#3a2a1e', eye: '#7ff0ff', status: '#ffb347' },
   obsidian: { base: '#2b2f38', dark: '#0d1015', patina: '#3a4a63', accent: '#8f9bb0', plate: '#343946', plateDark: '#171b22', eye: '#ff5bd8', status: '#b06bff' },
   ivory: { base: '#d8cfbd', dark: '#4a4338', patina: '#6e7d78', accent: '#f4ead6', plate: '#e2d8c4', plateDark: '#5c5344', eye: '#7fffe0', status: '#ff8a4a' },
+  crimson: { base: '#9c2f2a', dark: '#3a1616', patina: '#6d5a4f', accent: '#e07a5f', plate: '#a83a30', plateDark: '#3a1a1a', eye: '#ffe27a', status: '#ff5d3c' },
+  jade: { base: '#3f7f6a', dark: '#16302a', patina: '#7a6a4a', accent: '#a8d8b8', plate: '#4a8f77', plateDark: '#1d3830', eye: '#b8ff8a', status: '#ffd05a' },
 };
 
 const _v = new THREE.Vector3();
@@ -36,11 +38,12 @@ export class RobotDog extends CustomCreature {
         { id: 'walk', label: 'Walk', kind: 'move', speed: 1.2 },
         { id: 'gallop', label: 'Gallop', kind: 'move', speed: 2.7 },
         { id: 'attack', label: 'Attack', kind: 'action', duration: 1.9 },
+        { id: 'bark', label: 'Bark', kind: 'action', duration: 1.6 },
       ],
       radius: 1.3, center: new THREE.Vector3(0, 0.82, 0.05), flyY: 0, size,
     });
     this.palette = pal;
-    this.wWalk = 0; this.wGallop = 0; this.wAttack = 0;
+    this.wWalk = 0; this.wGallop = 0; this.wAttack = 0; this.wBark = 0;
     this.jointSize = 0.036;
     this.effectsEnabled = true;
 
@@ -67,9 +70,10 @@ export class RobotDog extends CustomCreature {
     this.buildTail();
     this.buildLegs();
     this.buildEffects();
+    this.buildDetails();
     this.setupRig();
     this.collectMeshes();
-    this.calcInfo();
+    this.calcStats();
     this.applyView({ rep: 'final' });
     this.update(0);
   }
@@ -332,16 +336,24 @@ export class RobotDog extends CustomCreature {
     this.rigPoints = pts; this.rigPointNames = names; this.rigBones = bones;
   }
 
-  calcInfo() {
-    let tris = 0, parts = 0;
-    this.root.traverse((o) => {
-      if (!o.isMesh || !o.geometry) return;
-      parts++;
-      const g = o.geometry;
-      const n = g.index ? g.index.count : g.attributes.position?.count || 0;
-      tris += Math.floor(n / 3);
-    });
-    this.stats = { triangles: tris, joints: this.rigPoints.length, parts, shells: 0 };
+  buildDetails() {
+    const B = this.body;
+    // twin exhaust stacks with glowing tips
+    for (const s of [-1, 1]) {
+      B.add(U.cylinderBetween([s * 0.145, 0.2, -0.36], [s * 0.165, 0.46, -0.5], 0.045, this.gunMat, 10));
+      B.add(U.cylinderBetween([s * 0.165, 0.46, -0.5], [s * 0.172, 0.53, -0.545], 0.038, this.chromeMat, 10));
+      B.add(U.sphere(0.036, this.statusMat, { pos: [s * 0.172, 0.545, -0.55], ws: 8, hs: 6 }));
+    }
+    // tow hook, belly skid plate and frame bolts
+    B.add(U.mesh(new THREE.TorusGeometry(0.055, 0.017, 7, 16), this.brassMat, { pos: [0, -0.04, -0.5], rot: [0.2, Math.PI / 2, 0] }));
+    B.add(U.box(0.3, 0.035, 0.42, this.plateMat, { pos: [0, -0.225, 0.05] }));
+    for (const s of [-1, 1]) B.add(U.sphere(0.022, this.brassMat, { pos: [s * 0.235, -0.05, 0.46], ws: 8, hs: 6 }));
+    // head sensor fin and extra chin plates
+    this.head.add(U.box(0.025, 0.09, 0.16, this.plateMat, { pos: [0, 0.235, -0.06], rot: [0.25, 0, 0] }));
+    for (const s of [-1, 1]) {
+      this.head.add(U.sphere(0.016, this.brassMat, { pos: [s * 0.15, 0.19, 0.02], ws: 8, hs: 6 }));
+      this.head.add(U.box(0.035, 0.05, 0.1, this.darkMat, { pos: [s * 0.13, -0.12, 0.2], rot: [0, 0, s * 0.2] }));
+    }
   }
 
   update(dt) {
@@ -352,8 +364,12 @@ export class RobotDog extends CustomCreature {
     this.wWalk += ((clip === 'walk' ? 1 : 0) - this.wWalk) * k;
     this.wGallop += ((clip === 'gallop' ? 1 : 0) - this.wGallop) * Math.min(1, dt * 4.5);
     const atkNow = clip === 'attack' && this.clipTime < 1.9;
+    const barkNow = clip === 'bark' && this.clipTime < 1.6;
     this.wAttack += ((atkNow ? 1 : 0) - this.wAttack) * Math.min(1, dt * 8);
-    const wW = this.wWalk, wG = this.wGallop, wA = this.wAttack;
+    this.wBark += ((barkNow ? 1 : 0) - this.wBark) * Math.min(1, dt * 10);
+    const wW = this.wWalk, wG = this.wGallop, wA = this.wAttack, wBk = this.wBark;
+    const bp = U.clamp(this.clipTime / 1.6, 0, 1);
+    const barkEnv = barkNow ? Math.sin(bp * Math.PI) * (0.55 + 0.45 * Math.abs(Math.sin(bp * Math.PI * 3))) : 0;
     const moving = Math.max(wW, wG);
 
     // attack timeline
@@ -380,24 +396,24 @@ export class RobotDog extends CustomCreature {
     // neck & head scanning
     const scanYaw = Math.sin(t * 0.62) * 0.34 + Math.sin(t * 1.7) * 0.07;
     this.neck.rotation.y = scanYaw * (1 - moving * 0.85) * (1 - wA) + Math.sin(t * 11.4 + 0.4) * 0.04 * wG;
-    this.neck.rotation.x = 0.03 * Math.sin(t * 0.9) - atkCrouch * 0.25 + atkLeap * 0.35 - wG * 0.08;
+    this.neck.rotation.x = 0.03 * Math.sin(t * 0.9) - atkCrouch * 0.25 + atkLeap * 0.35 - wG * 0.08 - barkEnv * 0.22;
     this.head.rotation.y = Math.sin(t * 0.62 + 0.4) * 0.16 * (1 - moving) + Math.sin(t * 1.9) * 0.04;
-    this.head.rotation.x = Math.sin(t * 1.3) * 0.035 + atkCrouch * 0.2 - atkLeap * 0.32 + galBob * 0.6;
+    this.head.rotation.x = Math.sin(t * 1.3) * 0.035 + atkCrouch * 0.2 - atkLeap * 0.32 + galBob * 0.6 - barkEnv * 0.3 + Math.sin(t * 28) * 0.03 * wBk;
     this.head.rotation.z = Math.sin(t * 0.8) * 0.025;
     // jaw opens for attack snap and barks while idle occasionally
     const bark = Math.pow(Math.max(0, Math.sin(t * 0.9 + 1.0)), 18) * 0.35 * (1 - moving);
-    this.jaw.rotation.x = 0.05 + bark + atkSnap * 0.62 + atkLeap * 0.16 + wG * 0.1 + Math.sin(t * 1.2) * 0.015;
+    this.jaw.rotation.x = 0.05 + bark + barkEnv * 0.55 + atkSnap * 0.62 + atkLeap * 0.16 + wG * 0.1 + Math.sin(t * 1.2) * 0.015;
 
     // glass lens pulse
     const pulse = 1.9 + 0.5 * Math.sin(t * 3.2) + atkSnap * 2.2;
     this.lensMat.emissiveIntensity = pulse;
-    this.statusMat.emissiveIntensity = 1.5 + 0.6 * Math.sin(t * 5.5) + moving * 0.7;
+    this.statusMat.emissiveIntensity = 1.5 + 0.6 * Math.sin(t * 5.5) + moving * 0.7 + barkEnv * 1.6;
 
     // tail: alert upright at rest, streams back while moving
     const [tBase, s1, s2, s3] = this.tail;
     const alert = 1 - moving * 0.8;
     tBase.rotation.x = -0.42 + moving * 0.42 - wA * 0.15;
-    tBase.rotation.y = Math.sin(t * 1.6) * 0.22 * alert + Math.sin(t * 7.2) * 0.12 * wW + Math.sin(t * 11.4) * 0.1 * wG;
+    tBase.rotation.y = Math.sin(t * 1.6) * 0.22 * alert + Math.sin(t * 7.2) * 0.12 * wW + Math.sin(t * 11.4) * 0.1 * wG + Math.sin(t * 16) * 0.24 * barkEnv;
     s1.rotation.x = -0.72 + moving * 0.42 + Math.sin(t * 2.1) * 0.07 * alert;
     s2.rotation.x = 0.58 - moving * 0.25 + Math.sin(t * 2.1 + 0.5) * 0.1 * alert;
     s3.rotation.x = 0.52 - moving * 0.15 + Math.sin(t * 2.1 + 1.0) * 0.14 * alert;
@@ -438,7 +454,7 @@ export class RobotDog extends CustomCreature {
     }
 
     // steam exhaust puffs
-    const activeSteam = Math.min(1, moving * 0.9 + wA * 0.6);
+    const activeSteam = Math.min(1, moving * 0.9 + wA * 0.6 + wBk * 0.75);
     this.steamMat.opacity = 0.2 * activeSteam;
     if (activeSteam > 0.02) {
       const pos = this.steam.geometry.attributes.position.array;

@@ -1,5 +1,10 @@
 import { fmt, clipLabel } from './Adapter.js';
 
+export const withArticle = (name) => {
+  const s = String(name || 'Creature').trim();
+  const article = /^[aeiou]/i.test(s) ? 'An' : 'A';
+  return `${article} ${s.charAt(0).toLowerCase()}${s.slice(1)}`;
+};
 const coverLabel = (c) => ({ fur: 'Fur', feathers: 'Feathers', scales: 'Scales', hide: 'Hide', skin: 'Skin', chitin: 'Chitin' }[c] || 'Coat');
 const coverWord = (c) => ({ fur: 'fur', feathers: 'feathers', scales: 'scales', hide: 'hide', skin: 'skin' }[c] || 'coat');
 
@@ -60,8 +65,8 @@ function buildLibraryPlan(adapter, rec) {
     { id: 'coat', label: cover, rep: 'coat', dur: 0.6, reveal: 9 },
     { id: 'motion', label: 'Motion', rep: 'final', dur: 0.5, reveal: 10 },
   ];
-  const speciesWord = rec.name.toLowerCase();
-  const summary = `${rec.name} measures ${heightCm} cm at the shoulder with ${stats.joints} joints and ${fmt(stats.strands)} strands of ${coverWord(covering)}. ${fmt(stats.triangles)} triangles, native IK locomotion (${gaitSummary}) and a full action set — ready to animate or drop into a level.`;
+  const approx = rec.approximate ? ` Approximation build: ${rec.name} uses the ${sp.name} rig and keeps its proportions.` : '';
+  const summary = `${rec.name} measures ${heightCm} cm at the shoulder with ${stats.joints} joints and ${fmt(stats.strands)} strands of ${coverWord(covering)}. ${fmt(stats.triangles)} triangles, native IK locomotion (${gaitSummary}) and a full action set — ready to animate or drop into a level.${approx}`;
   const totalClips = adapter.totalClips;
   const exportLabel = `${stats.joints} joints / ${totalClips} clips`;
   return {
@@ -75,6 +80,7 @@ function buildLibraryPlan(adapter, rec) {
         `Species: ${sp.name}${sp.latin ? ` (${sp.latin})` : ''}`,
         `${fmt(stats.vertices)} vertices · ${fmt(stats.triangles)} triangles`,
         `${stats.joints} bones · ${totalClips} clips`,
+        ...(rec.approximate ? [`Approximation: built on the ${sp.name} rig`] : []),
         ...(rec.moodLabel ? [`Mood: ${rec.moodLabel}`] : []),
         ...(rec.sizeLabel ? [`Size: ${rec.sizeLabel} (${rec.sizeMul}×)`] : []),
       ],
@@ -88,7 +94,7 @@ function customRowsFor(custom, adapter) {
   if (custom === 'dragon') {
     return {
       rows: [
-        { label: 'Measurements', value: '4.6 m span', detail: '6.0 m nose to tail' },
+        { label: 'Measurements', value: `${(info.widthCm / 100).toFixed(1)} m span`, detail: `${(info.lengthCm / 100).toFixed(1)} m nose to tail` },
         { label: 'Skeleton', value: `${stats.joints} joints`, detail: 'Spline spine · 2 wings · 4 legs' },
         { label: 'Volume', value: 'Deforming tube', detail: '64-ring spline trunk' },
         { label: 'Rigging', value: 'Wings · spine · jaw', detail: 'Procedural pose rigs' },
@@ -96,7 +102,7 @@ function customRowsFor(custom, adapter) {
         { label: 'Plating', value: 'Scutes · spikes', detail: 'Dorsal spines & belly plates' },
         { label: 'Details', value: 'Horns · fangs · eyes', detail: 'Emissive slit-pupil eyes' },
         { label: 'Fire', value: 'Breath emitter', detail: '280 additive embers + point light' },
-        { label: 'Motion', value: 'Idle', detail: 'Walk · Fly · Fire Breath · Wing Buffet' },
+        { label: 'Motion', value: 'Idle', detail: 'Walk · Fly · Fire · Buffet · Roar' },
       ],
       stages: [
         { id: 'skeleton', label: 'Skeleton', rep: 'skeleton', dur: 0.6, reveal: 2 },
@@ -106,20 +112,20 @@ function customRowsFor(custom, adapter) {
         { id: 'plating', label: 'Plating', rep: 'final', dur: 0.55, reveal: 7 },
         { id: 'motion', label: 'Motion', rep: 'final', dur: 0.55, reveal: 9 },
       ],
-      summary: `${/dragon/i.test(adapter.recipe.name) ? `A ${adapter.recipe.palette === 'crimson' ? 'dark crimson' : adapter.recipe.palette} dragon` : `A ${adapter.recipe.name}`} with a hand-rolled spline spine, ${stats.joints} rig joints and scalloped wing membranes. ${tris} triangles, five clips including live fire breath.`,
+      summary: `${withArticle(adapter.recipe.name)} with a hand-rolled spline spine, ${stats.joints} rig joints and scalloped wing membranes. ${tris} triangles, ${adapter.clips.length} clips including live fire breath and a roaring display.`,
     };
   }
   if (custom === 'robot') {
     return {
       rows: [
-        { label: 'Measurements', value: '1.4 m long', detail: '0.9 m at the shoulder' },
+        { label: 'Measurements', value: `${(info.lengthCm / 100).toFixed(1)} m long`, detail: `${(info.heightCm / 100).toFixed(1)} m tall with antennae` },
         { label: 'Rigging', value: `${stats.joints} joints`, detail: 'Neck, jaw, tail, 4 × 4 leg' },
         { label: 'Wireframe', value: `${tris} tris`, detail: 'All parts generated in code' },
         { label: 'Chassis', value: 'Riveted hull', detail: 'Rusted metal panels' },
         { label: 'Actuators', value: 'Hydraulic pistons', detail: 'Brass sleeves · chrome rods' },
         { label: 'Plating', value: 'Armour plates', detail: 'Hand-placed rivets & vents' },
         { label: 'Finish', value: `${stats.parts} parts`, detail: 'Glowing lenses & status bar' },
-        { label: 'Motion', value: 'Idle', detail: 'Walk · Gallop · Attack' },
+        { label: 'Motion', value: 'Idle', detail: 'Walk · Gallop · Attack · Bark' },
       ],
       stages: [
         { id: 'skeleton', label: 'Skeleton', rep: 'skeleton', dur: 0.6, reveal: 2 },
@@ -130,20 +136,20 @@ function customRowsFor(custom, adapter) {
         { id: 'finish', label: 'Finish', rep: 'final', dur: 0.5, reveal: 7 },
         { id: 'motion', label: 'Motion', rep: 'final', dur: 0.55, reveal: 8 },
       ],
-      summary: `A rusty clockwork hound assembled from ${stats.parts} hand-coded parts — riveted plates, brass hydraulics and glowing lens eyes. ${stats.joints} joints, ${tris} triangles, four clips with steam exhaust and a sparking attack.`,
+      summary: `A clockwork hound assembled from ${stats.parts} hand-coded parts — riveted plates, brass hydraulics and glowing lens eyes. ${stats.joints} joints, ${tris} triangles, ${adapter.clips.length} clips with steam exhaust, a sparking attack and a barking alert.`,
     };
   }
   if (custom === 'mantis') {
     return {
       rows: [
-        { label: 'Measurements', value: '1.4 m tall', detail: 'Including antennae' },
+        { label: 'Measurements', value: `${(info.heightCm / 100).toFixed(1)} m tall`, detail: 'Including antennae' },
         { label: 'Skeleton', value: `${stats.joints} joints`, detail: 'Head, neck, wings, 2 + 4 legs' },
         { label: 'Wireframe', value: `${tris} tris`, detail: 'All parts generated in code' },
         { label: 'Exoskeleton', value: 'Clearcoat shell', detail: 'Jade-green chitin layers' },
         { label: 'Forelegs', value: 'Raptorial spines', detail: '16 razor spines per strike' },
         { label: 'Wing cases', value: 'Leaf veins', detail: 'Painted canvas wing texture' },
         { label: 'Details', value: 'Compound eyes', detail: 'Amber eyes · ocelli · antennae' },
-        { label: 'Motion', value: 'Idle', detail: 'Walk · Strike · Display' },
+        { label: 'Motion', value: 'Idle', detail: 'Walk · Strike · Display · Clean · Threat' },
       ],
       stages: [
         { id: 'skeleton', label: 'Skeleton', rep: 'skeleton', dur: 0.6, reveal: 2 },
@@ -154,18 +160,87 @@ function customRowsFor(custom, adapter) {
         { id: 'details', label: 'Details', rep: 'final', dur: 0.45, reveal: 7 },
         { id: 'motion', label: 'Motion', rep: 'final', dur: 0.55, reveal: 8 },
       ],
-      summary: `A praying mantis with a glossy clearcoat exoskeleton, folded raptorial forelegs lined with razor spines and leaf-veined wing cases. ${stats.joints} joints, ${tris} triangles, four clips including a snapping strike and a wing-fanning display.`,
+      summary: `A praying mantis with a glossy clearcoat exoskeleton, folded raptorial forelegs lined with razor spines and leaf-veined wing cases. ${stats.joints} joints, ${tris} triangles, ${adapter.clips.length} clips including a snapping strike, a wing-fanning display, a grooming clean and a threat pose.`,
+    };
+  }
+  if (custom === 'android') {
+    return {
+      rows: [
+        { label: 'Measurements', value: `${(info.heightCm / 100).toFixed(1)} m tall`, detail: 'Poseable humanoid frame' },
+        { label: 'Rigging', value: `${stats.joints} joints`, detail: 'Neck, spine, 2 arms, 2 legs' },
+        { label: 'Wireframe', value: `${tris} tris`, detail: 'All parts generated in code' },
+        { label: 'Chassis', value: 'Brushed plates', detail: 'Layered shells, seams & rivets' },
+        { label: 'Actuators', value: 'Ball & hinge rings', detail: 'Shoulders, elbows, hips, knees' },
+        { label: 'Details', value: 'Visor · chest core', detail: 'Glowing lenses, reactor & antennae' },
+        { label: 'Finish', value: `${stats.parts} parts`, detail: 'Articulated fingers & toe plates' },
+        { label: 'Motion', value: 'Idle', detail: 'Walk · Run · Wave · Scan' },
+      ],
+      stages: [
+        { id: 'skeleton', label: 'Skeleton', rep: 'skeleton', dur: 0.6, reveal: 2 },
+        { id: 'wireframe', label: 'Wireframe', rep: 'wireframe', dur: 0.55, reveal: 3 },
+        { id: 'chassis', label: 'Chassis', rep: 'volume', dur: 0.55, reveal: 4 },
+        { id: 'actuators', label: 'Actuators', rep: 'weights', dur: 0.55, reveal: 5 },
+        { id: 'details', label: 'Details', rep: 'final', dur: 0.5, reveal: 6 },
+        { id: 'motion', label: 'Motion', rep: 'final', dur: 0.55, reveal: 7 },
+      ],
+      summary: `A poseable humanoid android built from ${stats.parts} hand-coded parts — brushed plates, joint rings and a glowing visor. ${stats.joints} joints, ${tris} triangles, ${adapter.clips.length} clips with a wave and a scanning sweep.`,
+    };
+  }
+  if (custom === 'alien') {
+    const queen = adapter.recipe.options?.queen;
+    return {
+      rows: [
+        { label: 'Measurements', value: `${(info.heightCm / 100).toFixed(1)} m tall`, detail: queen ? 'Crest crown · tall frame' : 'Tall slender frame' },
+        { label: 'Skeleton', value: `${stats.joints} joints`, detail: 'Head, jaw, 2 arms, 2 legs, tail' },
+        { label: 'Wireframe', value: `${tris} tris`, detail: 'All parts generated in code' },
+        { label: 'Skin', value: 'Smooth hide', detail: 'Mottled gradients · belly plates' },
+        { label: 'Head', value: queen ? 'Crest crown' : 'Crest ridges', detail: 'Huge glossy almond eyes' },
+        { label: 'Hands', value: 'Three long fingers', detail: 'Claws & knuckle ridges' },
+        { label: 'Tail', value: 'Whip tail', detail: 'Four segments with dorsal spines' },
+        { label: 'Psi node', value: 'Glowing chest core', detail: 'Emissive node & forehead gem' },
+        { label: 'Motion', value: 'Idle', detail: 'Walk · Stalk · Shriek · Psi Pulse' },
+      ],
+      stages: [
+        { id: 'skeleton', label: 'Skeleton', rep: 'skeleton', dur: 0.6, reveal: 2 },
+        { id: 'wireframe', label: 'Wireframe', rep: 'wireframe', dur: 0.5, reveal: 3 },
+        { id: 'skin', label: 'Skin', rep: 'volume', dur: 0.55, reveal: 4 },
+        { id: 'details', label: 'Details', rep: 'final', dur: 0.55, reveal: 6 },
+        { id: 'motion', label: 'Motion', rep: 'final', dur: 0.55, reveal: 7 },
+      ],
+      summary: `${queen ? 'A towering alien queen' : 'A big-headed alien'} with a smooth hide, huge glossy eyes, long fingers, a whip tail and glowing psi nodes. ${stats.joints} joints, ${tris} triangles, ${adapter.clips.length} clips with a stalking walk, a piercing shriek and a levitating psi pulse.`,
+    };
+  }
+  if (custom === 'ufo') {
+    return {
+      rows: [
+        { label: 'Measurements', value: `${(info.widthCm / 100).toFixed(1)} m across`, detail: 'Glass dome & landing struts' },
+        { label: 'Rig', value: `${stats.joints} joints`, detail: 'Hull, dome, rim, emitter, antenna' },
+        { label: 'Wireframe', value: `${tris} tris`, detail: 'All parts generated in code' },
+        { label: 'Hull', value: 'Spun metal disc', detail: 'Brushed hull, seams & rivets' },
+        { label: 'Dome', value: 'Glass canopy', detail: 'Glowing core & tiny pilot' },
+        { label: 'Lamps', value: 'Twelve rim lights', detail: 'Chasing lamps & side panels' },
+        { label: 'Beam', value: 'Tractor emitter', detail: 'Additive light cone' },
+        { label: 'Motion', value: 'Hover', detail: 'Fly · Spin · Tractor Beam' },
+      ],
+      stages: [
+        { id: 'skeleton', label: 'Rig', rep: 'skeleton', dur: 0.6, reveal: 2 },
+        { id: 'wireframe', label: 'Wireframe', rep: 'wireframe', dur: 0.5, reveal: 3 },
+        { id: 'hull', label: 'Hull', rep: 'volume', dur: 0.55, reveal: 4 },
+        { id: 'lights', label: 'Lamps', rep: 'final', dur: 0.55, reveal: 6 },
+        { id: 'motion', label: 'Motion', rep: 'final', dur: 0.55, reveal: 7 },
+      ],
+      summary: `A spinning flying saucer with a brushed hull, glass dome, twelve rim lamps, landing struts and a shimmering tractor beam. ${stats.joints} rig joints, ${tris} triangles, ${adapter.clips.length} clips with a fast fly, a two-turn spin and a pulsing beam.`,
     };
   }
   return {
     rows: [
-      { label: 'Measurements', value: '1.9 m wingspan', detail: 'Hovering display pose' },
+      { label: 'Measurements', value: `${(info.widthCm / 100).toFixed(1)} m wingspan`, detail: 'Hovering display pose' },
       { label: 'Rig', value: `${stats.joints} joints`, detail: 'Body, antennae, 2 × 5 wing joints' },
       { label: 'Wireframe', value: `${tris} tris`, detail: 'All parts generated in code' },
       { label: 'Wings', value: 'Painted membranes', detail: 'Procedural canvas wing pattern' },
       { label: 'Body', value: 'Fuzz · antennae', detail: 'Clubbed antennae · curled proboscis' },
-      { label: 'Details', value: 'Veins · eye spots', detail: 'Marginal dots & gradient cells' },
-      { label: 'Motion', value: 'Idle', detail: 'Glide · Flutter · pollen motes' },
+      { label: 'Details', value: 'Veins · tails · spots', detail: 'Swift tails, eyespots & collar' },
+      { label: 'Motion', value: 'Idle', detail: 'Glide · Flutter · Rest · pollen motes' },
     ],
     stages: [
       { id: 'skeleton', label: 'Rig', rep: 'skeleton', dur: 0.6, reveal: 2 },
@@ -175,7 +250,7 @@ function customRowsFor(custom, adapter) {
       { id: 'details', label: 'Details', rep: 'final', dur: 0.55, reveal: 6 },
       { id: 'motion', label: 'Motion', rep: 'final', dur: 0.55, reveal: 7 },
     ],
-    summary: `A monarch butterfly with hand-painted procedural wing membranes, a fuzzy body and clubbed antennae. ${stats.joints} joints, ${tris} triangles, hovering idle, a flat glide and a fast flutter with drifting pollen motes.`,
+    summary: `${withArticle(adapter.recipe.name || 'Butterfly')} with hand-painted procedural wing membranes, wing tails, eyespots and clubbed antennae. ${stats.joints} joints, ${tris} triangles, ${adapter.clips.length} clips: hovering idle, a flat glide, a fast flutter and a resting pose with drifting pollen motes.`,
   };
 }
 

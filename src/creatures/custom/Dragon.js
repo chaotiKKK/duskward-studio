@@ -57,6 +57,18 @@ const PALETTES = {
     membrane: '#c9a882', membraneEdge: '#5f4b38', membraneHot: '#e7cba4',
     fireCore: '#fffdf0', fireMid: '#ffe7a8', fireOuter: '#f0b05a', smoke: '#b7ad9d',
   },
+  rose: {
+    top: '#3d0f22', side: '#c94f7c', dark: '#7d2748', belly: '#f3d3c4', bellyDark: '#b98d7d',
+    spine: '#4a2134', horn: '#e6c8c9', hornTip: '#fff2ef', claw: '#3a2028', eye: '#ffe27a', eyeGlow: '#ff9d5c',
+    membrane: '#b8486e', membraneEdge: '#3e1426', membraneHot: '#e07a9a',
+    fireCore: '#fff5e8', fireMid: '#ffb9cf', fireOuter: '#d95c93', smoke: '#4a3340',
+  },
+  storm: {
+    top: '#1a2230', side: '#4d5f78', dark: '#2e3b4e', belly: '#c9c2b0', bellyDark: '#837e70',
+    spine: '#2a3240', horn: '#c2cad6', hornTip: '#f2f6ff', claw: '#1c232e', eye: '#fff27a', eyeGlow: '#ffd23c',
+    membrane: '#3d5674', membraneEdge: '#152133', membraneHot: '#6c8cae',
+    fireCore: '#fffbe0', fireMid: '#ffe36b', fireOuter: '#5ea6ff', smoke: '#2f3a4a',
+  },
 };
 
 function profileAt(keys, t) {
@@ -83,13 +95,14 @@ export class Dragon extends CustomCreature {
         { id: 'fly', label: 'Fly', kind: 'move', speed: 2.0, fly: true },
         { id: 'fire', label: 'Fire Breath', kind: 'action', duration: 2.2 },
         { id: 'buffet', label: 'Wing Buffet', kind: 'action', duration: 2.0 },
+        { id: 'roar', label: 'Roar', kind: 'action', duration: 2.4 },
       ],
       radius: 2.4, center: new THREE.Vector3(0, 1.1, -0.12), flyY: 0.7, size,
     });
     this.palette = pal;
     this.paletteName = palette;
     this.R = U.mulberry32(seed * 31 + 5);
-    this.wWalk = 0; this.wFly = 0; this.wFire = 0; this.wBuffet = 0;
+    this.wWalk = 0; this.wFly = 0; this.wFire = 0; this.wBuffet = 0; this.wRoar = 0;
     this.fireAmt = 0;
     this.effectsEnabled = true;
     this.jointSize = 0.048;
@@ -136,12 +149,26 @@ export class Dragon extends CustomCreature {
     this.buildWings();
     this.buildLegs();
     this.buildSpineDecor();
+    this.buildDetails();
     this.buildFire();
     this.setupRig();
     this.collectMeshes();
-    this.calcInfo();
+    this.calcStats();
     this.applyView({ rep: 'final' });
     this.update(0);
+  }
+
+  buildDetails() {
+    const H = this.head;
+    for (const s of [-1, 1]) {
+      // long chin tendrils and brow hornlets
+      H.add(U.curveTube([[s * 0.105, -0.075, 0.4], [s * 0.14, -0.2, 0.5], [s * 0.115, -0.37, 0.47], [s * 0.07, -0.48, 0.38]], (t) => 0.018 * Math.pow(1 - t, 0.8) + 0.003, this.hornTipMat, { tubular: 16, radial: 7 }));
+      H.add(U.cone(0.034, 0.13, this.hornTipMat, { pos: [s * 0.115, 0.2, 0.14], rot: [-0.55, 0, s * -0.3], radial: 8 }));
+      // cheek scale plates
+      for (let i = 0; i < 3; i++) H.add(U.sphere(0.032 - i * 0.005, this.hornMat, { pos: [s * (0.19 + i * 0.012), -0.025 + i * 0.008, 0.1 - i * 0.055], scale: [0.5, 0.85, 1.15] }));
+    }
+    // extra nose horn
+    H.add(U.cone(0.03, 0.1, this.hornTipMat, { pos: [0, 0.14, 0.36], rot: [-0.35, 0, 0], radial: 8 }));
   }
 
   radiusAt(f) {
@@ -478,19 +505,6 @@ export class Dragon extends CustomCreature {
     this.rigPoints = pts; this.rigPointNames = names; this.rigBones = bones;
   }
 
-  calcInfo() {
-    let tris = 0, parts = 0;
-    this.root.traverse((o) => {
-      if (!o.isMesh || !o.geometry) return;
-      if (o.userData.noStage) return;
-      parts++;
-      const g = o.geometry;
-      const n = g.index ? g.index.count : g.attributes.position?.count || 0;
-      tris += Math.floor(n / 3);
-    });
-    this.stats = { triangles: tris, joints: this.rigPoints.length, parts, shells: 0 };
-  }
-
   applyRepExtras(rep) {
     // extra spine decoration hides during clay & skeleton stages via material swap; keep geometry simple
     super.applyRepExtras?.(rep);
@@ -507,11 +521,15 @@ export class Dragon extends CustomCreature {
     this.wFly += ((clip === 'fly' ? 1 : 0) - this.wFly) * Math.min(1, dt * 3.5);
     const firingNow = clip === 'fire' && this.clipTime < 2.0 && this.effectsEnabled;
     const buffetNow = clip === 'buffet' && this.clipTime < 1.85 && this.effectsEnabled;
+    const roarNow = clip === 'roar' && this.clipTime < 2.4;
     this.wFire += ((firingNow ? 1 : 0) - this.wFire) * Math.min(1, dt * 9);
     this.wBuffet += ((buffetNow ? 1 : 0) - this.wBuffet) * k;
+    this.wRoar += ((roarNow ? 1 : 0) - this.wRoar) * Math.min(1, dt * 6);
     this.fireAmt = this.wFire;
 
     const wW = this.wWalk, wF = this.wFly, wFi = this.wFire, wB = this.wBuffet;
+    const roarEnv = clip === 'roar' ? Math.sin(Math.min(1, this.clipTime / 2.4) * Math.PI) : 0;
+    const roar = roarEnv * this.wRoar;
 
     // -------- animated spine (tail, trunk, arched neck)
     for (let i = 0; i < this.ctrl.length; i++) this.ctrl[i].copy(this.ctrlBase[i]);
@@ -531,7 +549,7 @@ export class Dragon extends CustomCreature {
     for (let i = 6; i <= 8; i++) {
       const n = i - 6;
       this.ctrl[i].x += Math.sin(t * 0.8 + n * 0.6) * 0.035 * (1 - wFi) + Math.sin(t * 5.2) * 0.02 * wW;
-      this.ctrl[i].y += Math.sin(t * 1.25 + n * 0.5) * 0.03 + wB * 0.2 * (0.35 + n * 0.3) - wFi * 0.08 * n - wF * 0.06;
+      this.ctrl[i].y += Math.sin(t * 1.25 + n * 0.5) * 0.03 + wB * 0.2 * (0.35 + n * 0.3) - wFi * 0.08 * n - wF * 0.06 + roar * 0.14 * (0.4 + n * 0.35);
       this.ctrl[i].z += wFi * (0.12 + n * 0.05) + wB * 0.04 + wF * 0.03;
     }
     this.curve.points = this.ctrl;
@@ -549,11 +567,11 @@ export class Dragon extends CustomCreature {
     // -------- head
     const last = this.ctrl[8];
     this.head.position.set(last.x + Math.sin(t * 0.55) * 0.02 * (1 - wFi), last.y + this.headBaseOffset.y, last.z + this.headBaseOffset.z);
-    this.head.rotation.x = Math.sin(t * 0.9) * 0.03 + 0.035 * wW + 0.15 * wFi - 0.16 * wB * Math.sin(Math.min(1, this.clipTime / 0.5) * Math.PI);
-    this.head.rotation.y = Math.sin(t * 0.55) * 0.075 * (1 - 0.7 * wFi) + Math.sin(t * 0.9) * 0.03 * wW;
+    this.head.rotation.x = Math.sin(t * 0.9) * 0.03 + 0.035 * wW + 0.15 * wFi - 0.16 * wB * Math.sin(Math.min(1, this.clipTime / 0.5) * Math.PI) - 0.3 * roar;
+    this.head.rotation.y = Math.sin(t * 0.55) * 0.075 * (1 - 0.7 * wFi) + Math.sin(t * 0.9) * 0.03 * wW + Math.sin(t * 36) * 0.018 * roar;
     this.head.rotation.z = Math.sin(t * 0.7) * 0.022 * (1 - wFi);
     // jaw opens during fire, buffet and a little when walking
-    const jawOpen = 0.035 + Math.sin(t * 1.2) * 0.012 + 0.34 * wFi + 0.42 * wB + 0.03 * wW;
+    const jawOpen = 0.035 + Math.sin(t * 1.2) * 0.012 + 0.34 * wFi + 0.42 * wB + 0.5 * roar + 0.03 * wW;
     this.jaw.rotation.x = jawOpen;
 
     // -------- wings
@@ -571,11 +589,14 @@ export class Dragon extends CustomCreature {
     y = U.lerp(y, flyY, wF);
     z = U.lerp(z, bufZ, wB);
     y = U.lerp(y, bufY, wB);
+    z = U.lerp(z, 0.66 + Math.sin(t * 9.5) * 0.1, roar);
+    y = U.lerp(y, -0.1, roar);
     // tilt the wing chord upright so the membrane reads as a sail when resting / displaying
     let tilt = 1.02 + Math.sin(t * 0.9) * 0.03;
     tilt = U.lerp(tilt, 0.95, wW);
     tilt = U.lerp(tilt, 1.22 + Math.cos(t * 7.4) * 0.22, wF);
     tilt = U.lerp(tilt, 1.12, wB);
+    tilt = U.lerp(tilt, 1.05, roar);
     for (const w of this.wings) {
       // the mirrored wing needs opposite Y/Z rotations to stay symmetric
       w.wing.rotation.z = z * w.side;

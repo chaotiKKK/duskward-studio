@@ -176,6 +176,8 @@ export class RenderMixin {
       const on = s.activeClip === c.id;
       return `<button class="clip-btn ${on ? 'active' : ''}" type="button" data-clip="${esc(c.id)}" aria-pressed="${on ? 'true' : 'false'}" title="${esc(c.label)}"><span class="c-ico">${ico(this.clipIcon(c))}</span>${esc(c.label)}</button>`;
     }).join('');
+    const active = dock.querySelector('.clip-btn.active');
+    if (active) requestAnimationFrame(() => active.scrollIntoView({ inline: 'nearest', block: 'nearest' }));
   }
 
   renderStagePills() {

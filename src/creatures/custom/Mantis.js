@@ -31,6 +31,14 @@ const PALETTES = {
     shell: '#b8dce8', shade: '#7fa9bf', deep: '#4a6f85', belly: '#eef8fb', band: '#9cc4d4',
     wing: '#a9d2e0', wingEdge: '#e2f5fb', vein: '#5c8ba1', spine: '#2c3f4a', eye: '#5a7aa0', eyeGlow: '#1c2f52', ocelli: '#fff3c0',
   },
+  gold: {
+    shell: '#d8ac3c', shade: '#9b711f', deep: '#5a3f10', belly: '#f6e6b0', band: '#c9a04c',
+    wing: '#d1a23a', wingEdge: '#f4d886', vein: '#7b5a1d', spine: '#3a2a0c', eye: '#7a4a14', eyeGlow: '#3a2206', ocelli: '#fff3a0',
+  },
+  violet: {
+    shell: '#7a4dc0', shade: '#4a2a85', deep: '#28124e', belly: '#e2d0f0', band: '#9a7ac4',
+    wing: '#7448b5', wingEdge: '#b79ae4', vein: '#43246e', spine: '#221636', eye: '#7a5a2a', eyeGlow: '#3a250c', ocelli: '#ffe0ff',
+  },
 };
 
 export class Mantis extends CustomCreature {
@@ -42,11 +50,13 @@ export class Mantis extends CustomCreature {
         { id: 'walk', label: 'Walk', kind: 'move', speed: 0.4 },
         { id: 'strike', label: 'Strike', kind: 'action', duration: 1.5 },
         { id: 'display', label: 'Display', kind: 'action', duration: 2.4 },
+        { id: 'clean', label: 'Clean', kind: 'action', duration: 2.6 },
+        { id: 'threat', label: 'Threat', kind: 'action', duration: 2.0 },
       ],
       radius: 0.98, center: new THREE.Vector3(0, 0.87, -0.02), flyY: 0, size,
     });
     this.palette = pal;
-    this.wWalk = 0; this.wStrike = 0; this.wDisplay = 0;
+    this.wWalk = 0; this.wStrike = 0; this.wDisplay = 0; this.wClean = 0; this.wThreat = 0;
     this.jointSize = 0.032;
     this.effectsEnabled = true;
 
@@ -102,9 +112,10 @@ export class Mantis extends CustomCreature {
     this.buildForelegs();
     this.buildWalkingLegs();
     this.buildWings();
+    this.buildDetails();
     this.setupRig();
     this.collectMeshes();
-    this.calcInfo();
+    this.calcStats();
     this.applyView({ rep: 'final' });
     this.update(0);
   }
@@ -339,6 +350,22 @@ export class Mantis extends CustomCreature {
     }
   }
 
+  buildDetails() {
+    const H = this.head;
+    // crown spines between the antennae
+    for (let i = 0; i < 3; i++) H.add(U.cone(0.022 - i * 0.004, 0.09 - i * 0.015, this.spineMat, { pos: [0, 0.085 - i * 0.015, -0.005 - i * 0.035], rot: [-0.55 - i * 0.15, 0, 0], radial: 7 }));
+    // wing-case eyespots, tip spines and knuckle bumps
+    for (const w of this.wings) {
+      const s = w.side;
+      w.pivot.add(U.sphere(0.05, this.bandMat, { pos: [s * 0.05, 0.02, -0.46], scale: [1.5, 0.22, 1.15] }));
+      w.pivot.add(U.sphere(0.03, this.ocelliMat, { pos: [s * 0.05, 0.032, -0.46], scale: [1.4, 0.2, 1.0] }));
+      w.pivot.add(U.cone(0.03, 0.14, this.spineMat, { pos: [s * 0.02, -0.08, -0.86], rot: [-Math.PI / 2 - 0.2, 0, 0], radial: 7 }));
+      for (const z of [-0.2, -0.34, -0.58]) w.pivot.add(U.sphere(0.018, this.shadeMat, { pos: [s * (0.1 + Math.abs(z) * 0.06), 0.03, z], scale: [1.6, 0.3, 0.8], ws: 8, hs: 6 }));
+    }
+    // small pronotum horns on the thorax
+    for (const s of [-1, 1]) this.torso.add(U.cone(0.028, 0.11, this.spineMat, { pos: [s * 0.07, 0.17, -0.08], rot: [-0.4, 0, s * -0.35], radial: 7 }));
+  }
+
   setupRig() {
     const pts = [], names = [], bones = [];
     const add = (n, p) => { pts.push(p); names.push(n); return pts.length - 1; };
@@ -376,18 +403,6 @@ export class Mantis extends CustomCreature {
     this.rigPoints = pts; this.rigPointNames = names; this.rigBones = bones;
   }
 
-  calcInfo() {
-    let tris = 0, parts = 0;
-    this.root.traverse((o) => {
-      if (!o.isMesh || !o.geometry) return;
-      parts++;
-      const g = o.geometry;
-      const n = g.index ? g.index.count : g.attributes.position?.count || 0;
-      tris += Math.floor(n / 3);
-    });
-    this.stats = { triangles: tris, joints: this.rigPoints.length, parts, shells: 0 };
-  }
-
   update(dt) {
     dt = Math.min(dt, 0.05);
     this.time += dt; this.clipTime += dt;
@@ -396,9 +411,15 @@ export class Mantis extends CustomCreature {
     this.wWalk += ((clip === 'walk' ? 1 : 0) - this.wWalk) * k;
     const strikeNow = clip === 'strike' && this.clipTime < 1.5;
     const displayNow = clip === 'display' && this.clipTime < 2.4;
+    const cleanNow = clip === 'clean' && this.clipTime < 2.6;
+    const threatNow = clip === 'threat' && this.clipTime < 2.0;
     this.wStrike += ((strikeNow ? 1 : 0) - this.wStrike) * Math.min(1, dt * 10);
     this.wDisplay += ((displayNow ? 1 : 0) - this.wDisplay) * Math.min(1, dt * 5);
+    this.wClean += ((cleanNow ? 1 : 0) - this.wClean) * Math.min(1, dt * 7);
+    this.wThreat += ((threatNow ? 1 : 0) - this.wThreat) * Math.min(1, dt * 7);
     const wW = this.wWalk, wD = this.wDisplay;
+    const cleanEnv = cleanNow ? Math.sin(Math.min(1, this.clipTime / 2.6) * Math.PI) * this.wClean : 0;
+    const threatEnv = threatNow ? Math.sin(Math.min(1, this.clipTime / 2.0) * Math.PI) * this.wThreat : 0;
 
     // ---- strike timeline
     const sp = U.clamp(this.clipTime / 1.5, 0, 1);
@@ -416,15 +437,15 @@ export class Mantis extends CustomCreature {
     // ---- body
     const walkBob = Math.abs(Math.sin(t * 5.6)) * 0.025 * wW;
     const strikeLean = -windup * 0.16 + slash * 0.28;
-    this.torso.position.set(Math.sin(t * 1.1) * 0.015 * (1 - wW), walkBob + Math.sin(t * 1.7) * 0.018 + displayEnv * Math.sin(t * 3.1) * 0.02, strikeLean * 0.4 + wW * 0.015 * Math.sin(t * 5.6));
-    this.torso.rotation.x = strikeLean + Math.sin(t * 1.4) * 0.02 + displayEnv * Math.sin(t * 3.1 + 0.5) * 0.035;
+    this.torso.position.set(Math.sin(t * 1.1) * 0.015 * (1 - wW), walkBob + Math.sin(t * 1.7) * 0.018 + displayEnv * Math.sin(t * 3.1) * 0.02 + threatEnv * 0.05 + cleanEnv * 0.012, strikeLean * 0.4 + wW * 0.015 * Math.sin(t * 5.6));
+    this.torso.rotation.x = strikeLean + Math.sin(t * 1.4) * 0.02 + displayEnv * Math.sin(t * 3.1 + 0.5) * 0.035 - threatEnv * 0.1 + cleanEnv * 0.06;
     this.torso.rotation.z = Math.sin(t * 0.9) * 0.03 * (1 - wW) + displayEnv * Math.sin(t * 3.1) * 0.07 + Math.sin(t * 5.6) * 0.025 * wW;
     this.torso.rotation.y = Math.sin(t * 0.7) * 0.04 * (1 - wW) + displayEnv * Math.sin(t * 2.0) * 0.14;
 
     // ---- neck & head
-    this.neck.rotation.x = Math.sin(t * 1.2) * 0.035 + windup * 0.34 - slash * 0.46 + displayEnv * -0.1;
+    this.neck.rotation.x = Math.sin(t * 1.2) * 0.035 + windup * 0.34 - slash * 0.46 + displayEnv * -0.1 + cleanEnv * 0.16 - threatEnv * 0.08;
     this.neck.rotation.y = Math.sin(t * 0.55) * 0.07 * (1 - wD) + displayEnv * Math.sin(t * 2.0 + 0.6) * 0.2;
-    this.head.rotation.x = Math.sin(t * 1.5 + 0.5) * 0.05 - windup * 0.2 + slash * 0.25 + displayEnv * Math.sin(t * 3.1) * 0.08;
+    this.head.rotation.x = Math.sin(t * 1.5 + 0.5) * 0.05 - windup * 0.2 + slash * 0.25 + displayEnv * Math.sin(t * 3.1) * 0.08 + cleanEnv * 0.15 - threatEnv * 0.05 + Math.sin(t * 30) * 0.015 * threatEnv;
     this.head.rotation.z = Math.sin(t * 1.05) * 0.055 + displayEnv * Math.sin(t * 4.2) * 0.1;
     this.head.rotation.y = Math.sin(t * 0.8 + 1) * 0.12 * (1 - wD) + displayEnv * Math.sin(t * 2.6) * 0.25;
     for (const an of this.antennae) {
@@ -456,13 +477,25 @@ export class Mantis extends CustomCreature {
       sz = U.lerp(sz, U.lerp(windZ, strikeZ, slash), pre * this.wStrike);
       sy = U.lerp(sy, U.lerp(s * 0.55, s * 0.05, slash), pre * this.wStrike);
       kx = U.lerp(kx, U.lerp(windKnee, strikeKnee, slash), pre * this.wStrike);
+      // clean: bring forelegs to the mouth and rub them
+      sx = U.lerp(sx, 0.72 + Math.sin(t * 11 + s) * 0.08, cleanEnv);
+      sy = U.lerp(sy, s * 0.3, cleanEnv);
+      sz = U.lerp(sz, s * -0.14, cleanEnv);
+      kx = U.lerp(kx, -2.05 + Math.sin(t * 12 + s * 1.4) * 0.28, cleanEnv);
+      // threat: raise and spread the raptorial forelegs
+      sx = U.lerp(sx, 0.18 + Math.sin(t * 9 + s) * 0.05, threatEnv);
+      sy = U.lerp(sy, s * 0.32, threatEnv);
+      sz = U.lerp(sz, s * -1.05, threatEnv);
+      kx = U.lerp(kx, -0.35 + Math.sin(t * 9 + s * 1.1) * 0.12, threatEnv);
       f.shoulder.rotation.set(sx, sy + Math.sin(t * 6.2 + s) * 0.12 * displayEnv, sz);
       f.knee.rotation.x = kx;
       f.knee.rotation.z = s * 0.06 * slash;
     }
 
     // ---- wings: leaf cases fold flat along the abdomen, flare open for display
-    const flutter = displayEnv * (Math.sin(t * 28) * 0.1 + 0.25);
+    const flutter = displayEnv * (Math.sin(t * 28) * 0.1 + 0.25) + threatEnv * (Math.sin(t * 17) * 0.12 + 0.18);
+    const open = Math.min(1, dOpen + threatEnv * 0.85);
+    this.ocelliMat.emissiveIntensity = 1.8 + threatEnv * 2.2 + Math.sin(t * 3.3) * 0.3;
     for (const w of this.wings) {
       const s = w.side;
       const restX = -0.24 + Math.sin(t * 1.2 + s * 0.5) * 0.015 - wW * 0.05;
@@ -471,11 +504,11 @@ export class Mantis extends CustomCreature {
       const dX = 0.16 + Math.sin(t * 3.1 + s) * 0.06;
       const dY = -s * (0.95 + flutter);
       const dZ = s * (0.62 + flutter * 0.5);
-      w.pivot.rotation.x = U.lerp(restX, dX, dOpen) + slash * 0.15;
-      w.pivot.rotation.y = U.lerp(restY, dY, dOpen);
-      w.pivot.rotation.z = U.lerp(restZ, dZ, dOpen);
-      w.hind.visible = this.rep === 'final' && dOpen > 0.04 && this.effectsEnabled;
-      w.hind.rotation.y = s * dOpen * 0.35;
+      w.pivot.rotation.x = U.lerp(restX, dX, open) + slash * 0.15;
+      w.pivot.rotation.y = U.lerp(restY, dY, open);
+      w.pivot.rotation.z = U.lerp(restZ, dZ, open);
+      w.hind.visible = this.rep === 'final' && open > 0.04 && this.effectsEnabled;
+      w.hind.rotation.y = s * open * 0.35;
       w.leaf.material.opacity = 1;
     }
 

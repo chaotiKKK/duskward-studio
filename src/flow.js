@@ -87,7 +87,9 @@ export class FlowMixin {
     this.world.setFxTab(s.tab === 'effects');
     this.renderAll();
     this.startReplay(0);
-    if (rec.fallback) {
+    if (rec.approximate) {
+      this.showToast(`No exact match — forged <b>${esc(rec.name)}</b> on the ${esc(rec.approximateSpecies)} rig. This is an approximation.`);
+    } else if (rec.fallback) {
       this.showToast(`No exact match in the bestiary — forged the closest relative: <b>${esc(rec.name)}</b>`);
     }
   }
