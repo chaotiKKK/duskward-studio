@@ -30,7 +30,7 @@ export class App extends RenderMixin {
       fx: { embers: true, fireflies: true, mist: true, halo: true, bloom: 0.42, fog: 0.03 },
       levelReveal: 0, levelRevealing: false, levelRevealT: 0,
       playAdapter: null, playActionName: '',
-      draft: '', heroDraft: '', toastTimer: 0, forgeSub: DEFAULT_LOADING_TEXT,
+      draft: '', heroDraft: '', toastTimer: 0, forgeSub: DEFAULT_LOADING_TEXT, forgeProgress: 0, forgeStep: 0,
       qualityMode: 'auto', qualityTier: 'high', qualityFps: 60, qualityTick: 0,
       update: { status: 'idle', version: '', percent: 0, url: '' },
       recording: null, exportingGLB: false,
@@ -117,7 +117,7 @@ export class App extends RenderMixin {
         <button class="rail-btn" type="button" data-action="about" title="About Duskward Studio" aria-label="About">${ico('info')}</button>
       </nav>
       <div class="workspace">
-        <div class="panel-scrim" data-action="toggle-panel" aria-hidden="true"></div>
+        <div class="panel-scrim" data-action="close-panel" aria-hidden="true"></div>
         <aside class="leftpanel" id="leftpanel" aria-label="Inspector">
           <div class="left-scroll" id="left-scroll"></div>
           <div class="prompt-dock" id="prompt-dock"></div>
@@ -142,7 +142,13 @@ export class App extends RenderMixin {
               <div class="forge-text">
                 <b id="forge-title">Forging…</b>
                 <span id="forge-sub">${DEFAULT_LOADING_TEXT}</span>
-                <div class="forge-steps"><i></i></div>
+                <div class="forge-progress" id="forge-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="forge-progress-bar" id="forge-progress-bar"></div></div>
+                <div class="forge-step-list" id="forge-step-list">
+                  <span class="forge-step" data-step="0">Sculpt</span>
+                  <span class="forge-step" data-step="1">Bind</span>
+                  <span class="forge-step" data-step="2">Weave</span>
+                  <span class="forge-step" data-step="3">Finish</span>
+                </div>
               </div>
             </div>
           </div>
@@ -181,6 +187,7 @@ export class App extends RenderMixin {
       if (!d.action) return;
       switch (d.action) {
         case 'toggle-panel': this.togglePanel(); break;
+        case 'close-panel': this.setPanel(false); break;
         case 'new': this.setPanel(false); this.goEmpty(); break;
         case 'replay': this.replayFromCurrent(); break;
         case 'replay-level': this.startLevelReveal(); this.renderLeft(); this.renderStageChrome(); break;
@@ -203,6 +210,14 @@ export class App extends RenderMixin {
         default: break;
       }
     });
+
+    // Fallback for Android WebView: ensure tapping the scrim closes the drawer even if
+    // the synthetic click is swallowed by the canvas's touch-action: none.
+    const scrim = this.root.querySelector('.panel-scrim');
+    if (scrim) {
+      scrim.addEventListener('touchend', (e) => { e.preventDefault(); this.setPanel(false); }, { passive: false });
+      scrim.addEventListener('click', (e) => { e.stopPropagation(); this.setPanel(false); });
+    }
 
     this.root.addEventListener('submit', (e) => {
       const f = e.target.closest('form[data-form]');

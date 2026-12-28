@@ -109,6 +109,7 @@ export class RenderMixin {
       this.$('#forge-sub').textContent = s.forgeSub || DEFAULT_LOADING_TEXT;
       const lsub = this.$('#loading-sub');
       if (lsub) lsub.textContent = s.forgeSub || DEFAULT_LOADING_TEXT;
+      this.updateForgeBar();
     }
 
     const showToolbar = studio && !empty && s.adapter && !s.building;
@@ -139,6 +140,21 @@ export class RenderMixin {
     if (showPlay) this.renderPlayHud(); else ph.innerHTML = '';
 
     this.renderStats();
+  }
+
+  updateForgeBar() {
+    const s = this.state;
+    const pct = Math.round((s.forgeProgress || 0) * 100);
+    this.root.querySelectorAll('.forge-progress-bar').forEach((bar) => { bar.style.width = `${pct}%`; });
+    this.root.querySelectorAll('.forge-progress').forEach((wrap) => { wrap.setAttribute('aria-valuenow', String(pct)); });
+    const cur = s.forgeStep || 0;
+    this.root.querySelectorAll('.forge-step-list').forEach((list) => {
+      list.querySelectorAll('.forge-step').forEach((el) => {
+        const i = Number(el.dataset.step);
+        el.classList.toggle('done', i < cur);
+        el.classList.toggle('active', i === cur);
+      });
+    });
   }
 
   renderStats() {
@@ -494,7 +510,14 @@ export class RenderMixin {
     const label = tab === 'animate' ? 'Animate' : tab === 'effects' ? 'Effects' : 'Character';
     return `
       <div class="left-head"><span class="overline">${label}</span></div>
-      <div class="info-card"><h4>Forging in progress…</h4><p id="loading-sub">${esc(this.state.forgeSub || DEFAULT_LOADING_TEXT)}</p></div>
+      <div class="info-card"><h4>Forging in progress…</h4><p id="loading-sub">${esc(this.state.forgeSub || DEFAULT_LOADING_TEXT)}</p>
+        <div class="forge-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" style="margin-top:8px"><div class="forge-progress-bar"></div></div>
+        <div class="forge-step-list" style="margin-top:8px">
+          <span class="forge-step" data-step="0">Sculpt</span>
+          <span class="forge-step" data-step="1">Bind</span>
+          <span class="forge-step" data-step="2">Weave</span>
+          <span class="forge-step" data-step="3">Finish</span>
+        </div></div>
       <div class="checklist" style="margin-top:14px">
         ${[64, 82, 55, 74, 48, 70].map((w) => `<div class="check-row"><span class="check-ico"></span><span class="check-label" style="width:${w}%; height:9px; border-radius:5px; background:#1c202a;"></span><span class="check-value">····</span></div>`).join('')}
       </div>`;

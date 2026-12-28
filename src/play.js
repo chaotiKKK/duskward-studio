@@ -17,7 +17,7 @@ export class PlayMixin {
     const rec = s.creatureRecipe || parsePrompt(HERO_PROMPT);
     s.creatureRecipe = rec;
     this.ensureLevel();
-    s.playLoading = true; s.buildLabel = rec.name; s.forgeSub = 'Binding the playable rig to the level…';
+    s.playLoading = true; s.buildLabel = rec.name; s.forgeSub = 'Binding the playable rig to the level…'; s.forgeProgress = 0; s.forgeStep = 0;
     s.view = 'levels';
     this.renderAll();
     const swimmer = rec.source === 'library' && (rec.species === 'fish' || rec.species === 'shark');
@@ -34,7 +34,7 @@ export class PlayMixin {
       return;
     }
     if (s.tab !== 'play') { adapter.dispose(); s.playLoading = false; return; }
-    s.playAdapter = adapter; s.playLoading = false; s.view = 'play';
+    s.playAdapter = adapter; s.playLoading = false; s.view = 'play'; s.forgeProgress = 1; s.forgeStep = 4;
     s.playActionName = '';
     this.levelWorld.setPlayCreature(adapter);
     this.applyQualityToAdapter(adapter);

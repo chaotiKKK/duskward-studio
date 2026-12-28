@@ -30,18 +30,24 @@ export class FlowMixin {
   onBuildProgress(m) {
     const key = typeof m === 'string' ? m : (m && (m.stage || m.phase || m.label || m.message)) || '';
     const k = String(key).toLowerCase();
-    let text = null;
-    if (/mesh|sdf|volume|sculpt/.test(k)) text = 'Sculpting the signed-distance volume…';
-    else if (/weight|skin|bind/.test(k)) text = 'Binding dual-quaternion skin weights…';
-    else if (/coat|fur|feather|scale|cover|shell/.test(k)) text = 'Weaving the procedural coat, shell by shell…';
-    else if (/rig|bone|skelet/.test(k)) text = 'Assembling the articulated skeleton…';
-    else if (/finish|ready|done|complete/.test(k)) text = 'Finishing the coat and checking the rig…';
+    let text = null, step = this.state.forgeStep, progress = this.state.forgeProgress;
+    if (/mesh|sdf|volume|sculpt/.test(k)) { text = 'Sculpting the signed-distance volume…'; step = 0; progress = Math.max(progress, 0.18); }
+    else if (/weight|skin|bind/.test(k)) { text = 'Binding dual-quaternion skin weights…'; step = 1; progress = Math.max(progress, 0.52); }
+    else if (/coat|fur|feather|scale|cover|shell/.test(k)) { text = 'Weaving the procedural coat, shell by shell…'; step = 2; progress = Math.max(progress, 0.78); }
+    else if (/rig|bone|skelet/.test(k)) { text = 'Assembling the articulated skeleton…'; step = 0; progress = Math.max(progress, 0.1); }
+    else if (/finish|ready|done|complete/.test(k)) { text = 'Finishing the coat and checking the rig…'; step = 3; progress = Math.max(progress, 0.94); }
     if (!text) return;
+    // throttle: only touch the DOM when the step changes or progress moves noticeably
+    const changed = step !== this.state.forgeStep || progress > this.state.forgeProgress + 0.04;
+    if (!changed) { this.state.forgeSub = text; return; }
     this.state.forgeSub = text;
+    this.state.forgeStep = step;
+    this.state.forgeProgress = progress;
     for (const id of ['forge-sub', 'loading-sub']) {
       const el = this.root.querySelector('#' + id);
       if (el) el.textContent = text;
     }
+    if (typeof this.updateForgeBar === 'function') this.updateForgeBar();
   }
 
 
@@ -49,7 +55,7 @@ export class FlowMixin {
     const s = this.state;
     s.empty = false; s.draft = ''; s.tab = 'model'; s.view = 'studio';
     s.recipe = rec; s.creatureRecipe = rec;
-    s.building = true; s.buildLabel = rec.name; s.forgeSub = DEFAULT_LOADING_TEXT;
+    s.building = true; s.buildLabel = rec.name; s.forgeSub = DEFAULT_LOADING_TEXT; s.forgeProgress = 0; s.forgeStep = 0;
     s.adapter = null; s.plan = null; s.activeClip = 'idle'; s.clipReturn = 0;
     s.replay = { active: false, t: 0, stageIdx: -1, rows: 0, total: 0 };
     s.toolbar = { skeleton: false, weights: false };
@@ -83,7 +89,7 @@ export class FlowMixin {
     s.adapter = adapter; s.plan = buildPlan(adapter);
     this.applyQualityToAdapter(adapter);
     this.recordRecent(rec.prompt);
-    s.building = false; s.lastBuildMs = elapsed; s.forgeSub = DEFAULT_LOADING_TEXT;
+    s.building = false; s.lastBuildMs = elapsed; s.forgeSub = DEFAULT_LOADING_TEXT; s.forgeProgress = 1; s.forgeStep = 4;
     s.toolbar = { skeleton: false, weights: false };
     this.world.setAdapter(adapter);
     this.world.setFxTab(s.tab === 'effects');
