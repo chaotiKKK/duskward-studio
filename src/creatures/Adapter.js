@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { createAnimal } from '../../vendor/procedural-animals/src/index.js';
 import { Dragon } from './custom/Dragon.js';
 import { RobotDog } from './custom/RobotDog.js';
 import { Mantis } from './custom/Mantis.js';
@@ -46,6 +45,13 @@ export class Adapter {
   async init({ worker = true, ground = null, water = null, position = null, heading = 0, onProgress = null } = {}) {
     const rec = this.recipe;
     if (rec.source === 'library') {
+      // Lazy-load the procedural-animals core so species modules are fetched on demand
+      // instead of being bundled into the initial index chunk.
+      const [{ createAnimal, setWorkerFactory }, AnimalWorkerMod] = await Promise.all([
+        import('../../vendor/procedural-animals/src/index.js'),
+        import('../animal.worker.js?worker'),
+      ]);
+      try { setWorkerFactory(() => new AnimalWorkerMod.default()); } catch (err) { console.warn('Worker factory unavailable, builds will run on the main thread.', err); }
       const opts = {
         ...rec.options, ground: ground || (() => 0), worker, onProgress: onProgress || undefined,
       };
