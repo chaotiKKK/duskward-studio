@@ -11,6 +11,7 @@ import {
 export class PlayMixin {
   async enterPlay() {
     const s = this.state;
+    if (this.recordingBusy()) return;
     if (s.playLoading) return;
     if (s.playAdapter) { s.view = 'play'; this.renderAll(); return; }
     const rec = s.creatureRecipe || parsePrompt(HERO_PROMPT);
@@ -45,6 +46,7 @@ export class PlayMixin {
 
   async exitPlay() {
     const s = this.state;
+    if (this.recordingBusy()) return;
     this.releaseKeys();
     if (s.playAdapter) {
       this.levelWorld.clearPlayCreature();

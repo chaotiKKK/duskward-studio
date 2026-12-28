@@ -1,7 +1,7 @@
-# Google Play listing — Duskward Studio 1.0.6
+# Google Play listing — Duskward Studio 1.0.7
 
 Everything below is ready to paste into Play Console after the app is created.
-The signed Android App Bundle is `release/Duskward.Studio-1.0.6-release.aab`
+The signed Android App Bundle is `release/Duskward.Studio-1.0.7-release.aab`
 (local build output, not committed).
 
 ## App details
@@ -38,20 +38,20 @@ FEATURES
 • Many colours, sizes from tiny to giant, and moods like playful, fierce or sleepy
 • Five level moods: sunset, moonlit, dawn, snow and autumn ruins
 • Rune shard hunt with personal best times and a daily challenge
+• Export a creature as a GLB model for Blender or 3D viewers
+• Record a turntable, clip or play video and save it as a file
 • Screenshot export and share links that reopen your build
 • Touch controls made for phones
 • Automatic quality mode keeps play smooth on slower devices
 ```
 
-## What's new (release notes for 1.0.6)
+## What's new (release notes for 1.0.7)
 
 ```
-• Many more creatures: tiger, jaguar, otter, badger, squirrel, hamster, owl, parrot, duck, dolphin, lizard and more
-• New bespoke builds: dinosaurs and phoenix
-• More colours for every hand-coded creature, plus extra coats for library animals
-• Size words now work: tiny, small, giant and huge
-• Moods now work: playful, fierce, friendly, sleepy, curious, proud and spooky
-• Fewer prompts fall back to the closest relative
+• Export a creature as a GLB model (static mesh with colours and textures)
+• Record a 6 s turntable video of the creature in the studio
+• Record a 6 s clip of the selected animation, or a 7 s play clip in Play mode
+• Export buttons in the Model, Animate and Play panels; save or share the files
 ```
 
 ## Graphics checklist for Play Console
@@ -77,7 +77,7 @@ Upload these before you submit:
 
 1. Create the app in Play Console with package name `com.duskward.studio`.
 2. Go to **Test and release → Production → Create new release**.
-3. Upload `release/Duskward.Studio-1.0.6-release.aab`.
+3. Upload `release/Duskward.Studio-1.0.7-release.aab`.
 4. Paste the release notes above under "What's new".
 5. Complete the store listing and forms, then submit for review.
 6. Google Play handles all future updates for Play installs. Keep the same upload key (`.signing/android-release.jks`) for every new bundle.

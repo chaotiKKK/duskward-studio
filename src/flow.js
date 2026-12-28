@@ -7,6 +7,7 @@ import { buildPlan } from './creatures/plan.js';
 export class FlowMixin {
   async submitPrompt(text) {
     const s = this.state;
+    if (this.recordingBusy()) return;
     const prompt = String(text || '').trim();
     if (!prompt) return;
     if (s.building) { this.showToast('Still forging the last one — one moment.'); return; }
@@ -109,6 +110,7 @@ export class FlowMixin {
 
   async setTab(tab) {
     const s = this.state;
+    if (this.recordingBusy()) return;
     if (s.building && (tab === 'play' || tab === 'levels')) { this.showToast('Still forging — one moment.'); return; }
     if (s.tab === tab) {
       if (tab === 'play' && s.view !== 'play' && !s.playAdapter && !s.playLoading) await this.enterPlay();
@@ -181,6 +183,7 @@ export class FlowMixin {
 
   goEmpty() {
     const s = this.state;
+    if (this.recordingBusy()) return;
     if (s.building || s.playLoading) return;
     this.releaseKeys();
     if (s.tab === 'play') { this.exitPlay(); }

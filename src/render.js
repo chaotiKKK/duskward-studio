@@ -204,6 +204,40 @@ export class RenderMixin {
     return `<div class="credit-line">Built in the browser with <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a>. Library animals come from <a href="https://github.com/majidmanzarpour/threejs-procedural-animals" target="_blank" rel="noopener">three.js Procedural Animals</a> (MIT). No model, texture or animation files are loaded.</div>`;
   }
 
+  exportCard(mode = 'studio') {
+    const s = this.state;
+    const rec = !!(s.recording && s.recording.active);
+    const busy = rec || s.exportingGLB || s.building || s.playLoading || s.replay.active;
+    if (mode === 'play') {
+      return `
+      <div class="section-title"><span>Export</span><small>video</small></div>
+      <div class="export-card">
+        <button class="export-btn" type="button" data-action="record-play" ${busy ? 'disabled' : ''}>
+          <span class="ex-ico">${ico('camera')}</span>
+          <span><b>${rec ? 'Recording…' : 'Play clip video'}</b><small>${rec ? 'Finishing the clip' : '7 s of gameplay from this view'}</small></span>
+        </button>
+      </div>`;
+    }
+    const clip = s.adapter?.clipMap.get(s.activeClip);
+    const clipName = clip ? clip.label : 'Idle';
+    return `
+      <div class="section-title"><span>Export</span><small>GLB · video</small></div>
+      <div class="export-card">
+        <button class="export-btn" type="button" data-action="export-glb" ${busy ? 'disabled' : ''}>
+          <span class="ex-ico">${ico('cube')}</span>
+          <span><b>${s.exportingGLB ? 'Building GLB…' : 'GLB model'}</b><small>Static mesh with vertex colours, for Blender or 3D viewers</small></span>
+        </button>
+        <button class="export-btn" type="button" data-action="record-turntable" ${busy ? 'disabled' : ''}>
+          <span class="ex-ico">${ico('orbit')}</span>
+          <span><b>${rec ? 'Recording…' : 'Turntable video'}</b><small>6 s full orbit of the stage</small></span>
+        </button>
+        <button class="export-btn" type="button" data-action="record-clip" ${busy ? 'disabled' : ''}>
+          <span class="ex-ico">${ico('film')}</span>
+          <span><b>${rec ? 'Recording…' : 'Clip video'}</b><small>6 s of “${esc(clipName)}” playing</small></span>
+        </button>
+      </div>`;
+  }
+
   checkRowHtml(r, i, stateCls, attr, stageIdx) {
     const icon = stateCls === 'done' ? ico('check') : '';
     return `<button class="check-row ${stateCls}" type="button" ${attr}="${i}" ${stageIdx !== undefined ? `data-replay-stage="${stageIdx}"` : ''} title="${esc(r.detail || r.label)}">
@@ -238,6 +272,7 @@ export class RenderMixin {
         ${plan.meta.facts.map((f) => `<div class="meta-fact">${esc(f)}</div>`).join('')}
         <div class="meta-fact">${esc(plan.meta.source)}</div>
       </div>
+      ${this.exportCard('studio')}
       ${this.creditLine()}`;
   }
 
@@ -274,7 +309,8 @@ export class RenderMixin {
         <div class="meta-title">Rig</div>
         <div class="meta-fact">${a.stats.joints} joints · ${a.stats.bones || a.stats.joints} articulated bones</div>
         <div class="meta-fact">${(a.kind === 'library' ? 'Three.js Procedural Animals (MIT)' : 'Hand-coded three.js rig')}</div>
-      </div>`;
+      </div>
+      ${this.exportCard('studio')}`;
   }
 
   effectsLeft() {
@@ -398,6 +434,7 @@ export class RenderMixin {
         <p class="best-line">${best ? `Personal best: <b>${best.time.toFixed(1)} s</b>` : 'No best time yet — collect all shards to set one.'}</p>
       </div>
       ${this.dailyCardHtml()}
+      ${this.exportCard('play')}
       <div class="info-card">
         <h4>Controls</h4>
         <div class="kbd-row"><span class="kbd">W</span><span class="kbd">↑</span> ${swimmer ? 'Swim forward' : 'Walk forward (hold to build speed)'}</div>
@@ -507,6 +544,7 @@ export class RenderMixin {
     this.playActionLabel = info.label;
     const totalClips = a.kind === 'library' ? (a.totalClips || a.clips.length) : a.clips.length;
     const swimmer = !!a.info.swimmer;
+    const recActive = !!(s.recording && s.recording.active && s.recording.kind === 'play');
     const best = getBest(rec, s.levelPreset);
     this.$('#play-hud').innerHTML = `
       <div class="play-top">
@@ -531,6 +569,7 @@ export class RenderMixin {
       <div class="play-controls">
         <span class="ctrl-hint"><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> ${swimmer ? 'Swim' : 'Move'}</span>
         <span class="ctrl-hint"><span class="key">Shift</span> Sprint</span>
+        <button class="play-action-btn rec-btn ${recActive ? 'recording' : ''}" type="button" data-action="record-play" ${recActive ? 'disabled' : ''} title="Record a short play clip">${ico('camera')} ${recActive ? 'Recording…' : 'Record'}</button>
         <button class="play-action-btn" type="button" data-action="play-action" title="Space">${ico('bolt')} ${esc(info.label)}</button>
         <span class="play-now">Now <b id="play-now-clip">Idle</b></span>
       </div>

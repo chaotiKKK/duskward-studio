@@ -6,6 +6,7 @@ import { buildPlan } from './creatures/plan.js';
 import { RenderMixin } from './render.js';
 import { FlowMixin } from './flow.js';
 import { PlayMixin } from './play.js';
+import { ExportMixin } from './export.js';
 import * as C from './constants.js';
 import { AdaptiveQuality, QUALITY_LEVELS, detectStartTier } from './quality.js';
 import { buildShareUrl } from './challenge.js';
@@ -31,6 +32,7 @@ export class App extends RenderMixin {
       draft: '', heroDraft: '', toastTimer: 0, forgeSub: DEFAULT_LOADING_TEXT,
       qualityMode: 'auto', qualityTier: 'high', qualityFps: 60, qualityTick: 0,
       update: { status: 'idle', version: '', percent: 0, url: '' },
+      recording: null, exportingGLB: false,
     };
     this.studioAdapter = null;
     this.playActionLabel = 'Action';
@@ -130,6 +132,7 @@ export class App extends RenderMixin {
           <div class="dock hidden" id="dock"></div>
           <div class="gizmo" id="gizmo">${GIZMO}</div>
           <div class="toast" id="toast" role="status" aria-live="polite"></div>
+          <div class="rec-badge" id="rec-badge" aria-live="polite"></div>
           <div class="forging" id="forging" role="status" aria-live="polite">
             <div class="forge-card">
               <div class="spinner"></div>
@@ -183,6 +186,10 @@ export class App extends RenderMixin {
         case 'restart-play': this.restartPlay(); break;
         case 'capture': this.saveScreenshot(); break;
         case 'share': this.copyShareLink(); break;
+        case 'export-glb': this.exportGLB(); break;
+        case 'record-turntable': this.startTurntableVideo(); break;
+        case 'record-clip': this.startClipVideo(); break;
+        case 'record-play': this.startPlayVideo(); break;
         case 'daily': this.startDailyChallenge(); break;
         case 'share-daily': this.shareDailyResult(); break;
         case 'update': handleUpdateClick(this); break;
@@ -358,6 +365,7 @@ export class App extends RenderMixin {
 
   startReplay(fromStage = 0) {
     const s = this.state;
+    if (s.recording && s.recording.active) { this.showToast('Recording a clip — wait for it to finish.', 2200); return; }
     if (!s.adapter || !s.plan || s.building) return;
     if (!(s.tab === 'model' || s.tab === 'animate' || s.tab === 'effects')) return;
     const stages = s.plan.stages;
@@ -669,6 +677,7 @@ export class App extends RenderMixin {
     const uiDt = Math.min(0.6, rawDt);
     this.last = now;
     const s = this.state;
+    if (s.recording && s.recording.active) this.recordingFrame(rawDt);
     const inLevel = s.tab === 'levels' || s.tab === 'play';
     if (inLevel) {
       const mode = s.tab === 'play' && s.view === 'play' && s.playAdapter ? 'play' : 'levels';
@@ -685,6 +694,8 @@ export class App extends RenderMixin {
       this.world.render();
     }
 
+    const recNow = s.recording;
+    if (recNow && recNow.active && recNow.t >= recNow.duration && ((recNow.frames || 0) >= 3 || recNow.t >= recNow.duration + 6)) this.stopRecording();
     if (s.replay.active) this.updateReplay(uiDt);
     if (s.clipReturn > 0 && !s.replay.active && s.adapter) {
       s.clipReturn -= uiDt;
@@ -723,7 +734,7 @@ export class App extends RenderMixin {
   // ------------------------------------------------------------------ rendering: shell
 }
 
-for (const Mixin of [FlowMixin, PlayMixin]) {
+for (const Mixin of [FlowMixin, PlayMixin, ExportMixin]) {
   for (const name of Object.getOwnPropertyNames(Mixin.prototype)) {
     if (name !== 'constructor') App.prototype[name] = Mixin.prototype[name];
   }
