@@ -1,7 +1,7 @@
-# Google Play listing — Duskward Studio 1.0.13
+# Google Play listing — Duskward Studio 1.0.14
 
 Everything below is ready to paste into Play Console after the app is created.
-The signed Android App Bundle is `release/Duskward.Studio-1.0.13-release.aab`
+The signed Android App Bundle is `release/Duskward.Studio-1.0.14-release.aab`
 (local build output, not committed).
 
 ## App details
@@ -44,6 +44,19 @@ FEATURES
 • Screenshot export and share links that reopen your build
 • Touch controls made for phones
 • Automatic quality mode keeps play smooth on slower devices
+```
+
+## What's new (release notes for 1.0.14)
+
+```
+• New random prompt forge: the Surprise button builds fresh creatures from species, colours,
+  auras, body features, size and mood, with no repeats
+• Prompts can now forge brand-new creatures like griffins, krakens, hydras, yetis and kitsune
+• Colour, aura and body words now shape the creature: coat, ears, tail, legs, muzzle and build
+• Each prompt picks its own individual, so a new wording forges a new animal
+• Forge overlay now shows a real progress bar and Sculpt / Bind / Weave / Finish steps
+• Mobile drawer now closes when you tap the dark backdrop
+• New creation toast for prompt-invented creatures
 ```
 
 ## What's new (release notes for 1.0.13)
@@ -135,7 +148,7 @@ Upload these before you submit:
 
 1. Create the app in Play Console with package name `com.duskward.studio`.
 2. Go to **Test and release → Production → Create new release**.
-3. Upload `release/Duskward.Studio-1.0.13-release.aab`.
+3. Upload `release/Duskward.Studio-1.0.14-release.aab`.
 4. Paste the release notes above under "What's new".
 5. Complete the store listing and forms, then submit for review.
 6. Google Play handles all future updates for Play installs. Keep the same upload key (`.signing/android-release.jks`) for every new bundle.
