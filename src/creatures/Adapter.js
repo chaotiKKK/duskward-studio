@@ -1,0 +1,362 @@
+import * as THREE from 'three';
+import { createAnimal } from '../../vendor/procedural-animals/src/index.js';
+import { Dragon } from './custom/Dragon.js';
+import { RobotDog } from './custom/RobotDog.js';
+import { Mantis } from './custom/Mantis.js';
+import { Butterfly } from './custom/Butterfly.js';
+
+const CUSTOM_CLASSES = { dragon: Dragon, robot: RobotDog, mantis: Mantis, butterfly: Butterfly };
+
+const GAIT_ORDER = ['walk', 'trot', 'canter', 'gallop', 'sprint', 'bound', 'halfbound', 'run', 'scuttle', 'slither', 'crawl', 'hop', 'shuffle'];
+const ACTION_ORDER = ['roar', 'attack', 'hit', 'pounce', 'strike', 'burst', 'groom', 'greet', 'rear', 'playbow', 'scurry', 'croak', 'stalk', 'sniff', 'listen', 'dig', 'box', 'periscope', 'binky', 'alert', 'bleat', 'grunt', 'frolic', 'loaf', 'knead', 'slowblink', 'swish', 'shake', 'moo', 'chew', 'lick', 'wallow', 'root'];
+
+export function clipLabel(id) {
+  if (id === 'idle') return 'Idle';
+  const special = { playbow: 'Play bow', slowblink: 'Slow blink', standup: 'Stand up' };
+  if (special[id]) return special[id];
+  return id.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase());
+}
+
+export function fmt(n) {
+  return Math.round(n).toLocaleString('en-US');
+}
+
+export class Adapter {
+  constructor(recipe) {
+    this.recipe = recipe;
+    this.kind = recipe.source === 'library' ? 'library' : 'custom';
+    this.group = new THREE.Group();
+    this.group.name = 'creature-adapter';
+    this.overlay = new THREE.Group();
+    this.overlay.visible = false;
+    this.overlay.renderOrder = 40;
+    this.skeletonVisible = false;
+    this.weightsOn = false;
+    this.stage = 'final';
+    this.overlayBuilt = false;
+    this.treadmill = false;
+    this.clipMap = new Map();
+    this.clips = [];
+    this.oneShotUntil = 0;
+    this.currentClip = 'idle';
+    this.clock = 0;
+    this.onDone = null;
+  }
+
+  async init({ worker = true, ground = null, water = null, position = null, heading = 0, onProgress = null } = {}) {
+    const rec = this.recipe;
+    if (rec.source === 'library') {
+      const opts = {
+        ...rec.options, ground: ground || (() => 0), worker, onProgress: onProgress || undefined,
+      };
+      if (water) opts.water = water;
+      if (position) opts.position = position;
+      opts.heading = heading;
+      let animal;
+      try {
+        animal = await createAnimal(rec.species, opts);
+      } catch (err) {
+        console.warn('[adapter] worker build failed, retrying on main thread', err);
+        animal = await createAnimal(rec.species, { ...opts, worker: false });
+      }
+      this.animal = animal;
+      this.group.add(animal.object);
+      this.buildLibraryInfo();
+      this.buildLibraryClips();
+      this.buildLibraryOverlay();
+      this.applyStage('final');
+    } else {
+      const Cls = CUSTOM_CLASSES[rec.custom];
+      const c = new Cls(rec.options || {});
+      this.creature = c;
+      this.group.add(c.root);
+      this.clips = c.clips.map((cl) => ({ ...cl }));
+      c.clips.forEach((cl) => this.clipMap.set(cl.id, cl));
+      this.info = {
+        radius: c.info.radius, center: c.info.center.clone(), camAz: c.info.camAz ?? 0.62, camEl: c.info.camEl ?? 0.26,
+        flyY: c.info.flyY || 0, bbox: null, heightCm: 0, lengthCm: 0,
+      };
+      this.stats = { ...c.stats, strands: 0, bones: c.stats.joints };
+      this.group.add(this.overlay);
+      this.applyStage('final');
+    }
+    return this;
+  }
+
+  // ------------------------------------------------------------------ library data
+  buildLibraryInfo() {
+    const a = this.animal, d = a.data;
+    const pos = d.pos;
+    let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minZ = 1e9, maxZ = -1e9;
+    for (let i = 0; i < pos.length; i += 3) {
+      const x = pos[i], y = pos[i + 1], z = pos[i + 2];
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+    }
+    const center = new THREE.Vector3((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2);
+    const ex = maxX - minX, ey = maxY - minY, ez = maxZ - minZ;
+    const radius = Math.max(0.18, 0.5 * Math.sqrt(ex * ex + ey * ey + ez * ez) * 0.74);
+    const swimmer = this.recipe.species === 'fish' || this.recipe.species === 'shark';
+    this.info = {
+      radius, center,
+      camAz: this.recipe.species === 'snake' ? 0.85 : 0.62,
+      camEl: 0.24,
+      flyY: 0, bbox: { minX, maxX, minY, maxY, minZ, maxZ, ex, ey, ez },
+      heightCm: ey * 100, lengthCm: ez * 100, widthCm: ex * 100, swimmer,
+    };
+    const s = a.stats;
+    const strands = Math.round(s.vertices * 2.1 + s.triangles * 0.42);
+    this.stats = { triangles: s.triangles, joints: s.bones, vertices: s.vertices, strands, parts: 0 };
+    this.totalClips = a.gaits.length + Math.max(1, a.actions.length - 1);
+  }
+
+  buildLibraryClips() {
+    const a = this.animal;
+    const clips = [];
+    clips.push({ id: 'idle', label: 'Idle', kind: 'idle' });
+    const gaitNames = [...a.gaits].sort((x, y) => {
+      const ix = GAIT_ORDER.indexOf(x), iy = GAIT_ORDER.indexOf(y);
+      return (ix < 0 ? 99 : ix) - (iy < 0 ? 99 : iy);
+    });
+    const pickedGaits = gaitNames.slice(0, 4);
+    for (const g of pickedGaits) {
+      const speed = a.gears?.[g] ?? 1.6;
+      clips.push({ id: g, label: clipLabel(g), kind: 'move', speed, gait: g });
+    }
+    // action clips: highlight characteristic actions first
+    const avail = a.actions.filter((n) => !['idle', 'stand', 'death', 'sit', 'lie', 'sleep', 'eat', 'drink', 'jump', 'takeoff', 'land', 'perch', 'glide', 'flap'].includes(n));
+    const ordered = [];
+    for (const n of ACTION_ORDER) if (avail.includes(n)) ordered.push(n);
+    for (const n of avail) if (!ordered.includes(n)) ordered.push(n);
+    for (const n of ordered.slice(0, 5)) {
+      clips.push({ id: n, label: clipLabel(n), kind: 'action', action: n, duration: 2.4 });
+    }
+    this.clips = clips;
+    this.clipMap.clear();
+    clips.forEach((c) => this.clipMap.set(c.id, c));
+  }
+
+  buildLibraryOverlay() {
+    const a = this.animal;
+    const sk = a.render.skeleton;
+    const defs = sk.defs;
+    const boneCount = defs.length;
+    this.overlayInfo = [];
+    const linePos = new Float32Array(boneCount * 6);
+    const lineGeo = new THREE.BufferGeometry();
+    lineGeo.setAttribute('position', new THREE.BufferAttribute(linePos, 3));
+    this.overlayLineGeo = lineGeo;
+    this.overlayMat = new THREE.LineBasicMaterial({ color: 0xfff1dd, transparent: true, opacity: 0.96, depthTest: false });
+    const lines = new THREE.LineSegments(lineGeo, this.overlayMat);
+    lines.frustumCulled = false;
+    lines.renderOrder = 41;
+    this.overlay.add(lines);
+
+    const jointGeo = new THREE.SphereGeometry(1, 10, 8);
+    const jointRadius = THREE.MathUtils.clamp(this.info.radius * 0.026, 0.016, 0.06);
+    for (let i = 0; i < boneCount; i++) {
+      const def = defs[i];
+      const head = a.data.joints[def.headJ], tail = a.data.joints[def.tailJ];
+      const len = Math.hypot(tail[0] - head[0], tail[1] - head[1], tail[2] - head[2]);
+      this.overlayInfo.push({ bone: sk.bones[i], len: len * 0.9 });
+      // colour by region + side
+      const nm = (def.name || '').toLowerCase();
+      let color = 0xffb066;
+      if (/tail/.test(nm)) color = 0xff8c58;
+      else if (/head|skull|jaw|ear|eye|muzzle|neck/.test(nm)) color = 0xffd18a;
+      else if (/spine|chest|pelvis|hips|root|body|rib|sternum/.test(nm)) color = 0x9fe3ff;
+      else if (/wing|feather|scap|pri|sec|tert|alula/.test(nm)) color = 0xb08cff;
+      else if (/leg|thigh|shin|calf|paw|hoof|foot|toe|forearm|arm|ankle|knee|hock|stifle|shoulder|hip|femur|tibia|metat|digit|fetlock|carpus|tarsus|flipper|fin|dorsal|caudal|pectoral|pelvic/.test(nm)) color = 0x58c9ee;
+      else if (/L$|l$|_L|Left/.test(def.name || '')) color = 0x58c9ee;
+      else if (/R$|r$|_R|Right/.test(def.name || '')) color = 0x6f8df2;
+      const mat = new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.98 });
+      const s = new THREE.Mesh(jointGeo, mat);
+      s.scale.setScalar(jointRadius);
+      s.renderOrder = 42;
+      s.frustumCulled = false;
+      s.userData.overlayJoint = true;
+      this.overlay.add(s);
+      this.overlayInfo.push({ joint: s });
+    }
+    this.group.add(this.overlay);
+    this.overlayBuilt = true;
+    this.overlay.visible = false;
+  }
+
+  updateLibraryOverlay() {
+    if (!this.overlayBuilt) return;
+    const arr = this.overlayLineGeo.attributes.position.array;
+    const bones = this.overlayInfo.filter((x) => x.bone);
+    const e = _m.elements;
+    for (let i = 0; i < bones.length; i++) {
+      const { bone, len } = bones[i];
+      bone.matrixWorld.toArray(e);
+      const ox = e[12], oy = e[13], oz = e[14];
+      const yx = e[4], yy = e[5], yz = e[6];
+      arr[i * 6] = ox; arr[i * 6 + 1] = oy; arr[i * 6 + 2] = oz;
+      arr[i * 6 + 3] = ox + yx * len; arr[i * 6 + 4] = oy + yy * len; arr[i * 6 + 5] = oz + yz * len;
+    }
+    this.overlayLineGeo.attributes.position.needsUpdate = true;
+    const joints = this.overlayInfo.filter((x) => x.joint);
+    for (let i = 0; i < joints.length; i++) {
+      const b = bones[i].bone;
+      b.matrixWorld.toArray(e);
+      joints[i].joint.position.set(e[12], e[13], e[14]);
+    }
+  }
+
+  // ------------------------------------------------------------------ stage / inspection views
+  applyStage(rep, { skeleton = false, weights = false, wire = false } = {}) {
+    this.stage = rep;
+    if (this.kind === 'custom') {
+      let r = rep;
+      if (r === 'albedo' || r === 'skin' || r === 'coat' || r === 'details') r = 'final';
+      if (r === 'rigging') r = 'weights';
+      let extra = { rep: r, skeleton, weights };
+      if (rep === 'final' || rep === 'skin' || rep === 'coat' || rep === 'details') {
+        extra = { rep: 'final', skeleton: skeleton || false, weights: weights || false };
+      }
+      if (wire && rep === 'final') extra.rep = 'wireframe';
+      this.creature.applyView(extra);
+      return;
+    }
+    // library
+    const a = this.animal, r = a.render;
+    const clearDebug = () => { r.setDebug('weights', false); r.setDebug('material', false); r.setDebug('albedo', false); };
+    let hideMeshes = false, showOverlay = false, debugMode = null, coverings = true;
+    switch (rep) {
+      case 'skeleton': hideMeshes = true; showOverlay = true; coverings = false; break;
+      case 'rigging': hideMeshes = true; showOverlay = true; coverings = false; break;
+      case 'volume': hideMeshes = false; showOverlay = false; debugMode = 'albedo'; coverings = false; break;
+      case 'weights': hideMeshes = false; showOverlay = true; debugMode = 'weights'; coverings = false; break;
+      case 'wireframe': hideMeshes = false; showOverlay = true; debugMode = 'material'; coverings = false; break;
+      case 'skin': hideMeshes = false; showOverlay = false; debugMode = null; coverings = false; break;
+      case 'details': hideMeshes = false; showOverlay = false; debugMode = null; coverings = false; break;
+      case 'coat': hideMeshes = false; showOverlay = false; debugMode = null; coverings = true; break;
+      case 'final': default: break;
+    }
+    if (rep === 'final' || rep === 'coat') {
+      if (weights) { debugMode = 'weights'; showOverlay = true; coverings = false; }
+      if (skeleton) { showOverlay = true; if (!weights) { hideMeshes = true; coverings = false; } }
+      if (wire) { debugMode = 'material'; hideMeshes = false; showOverlay = true; coverings = false; }
+    }
+    // apply to the animal
+    clearDebug();
+    if (debugMode) r.setDebug(debugMode, true);
+    r.setCoverings(coverings);
+    for (const child of a.object.children) {
+      if (child.userData && child.userData.overlayJoint) continue;
+      // keep attachment points (non-render helpers) as they are; hide renderables only
+      if (child.isMesh || (child.isGroup && child.name !== undefined)) child.visible = !hideMeshes;
+    }
+    // eyes & membranes are among the children; groups too. Hide everything renderable when hideMeshes.
+    if (this.overlayBuilt) {
+      this.overlay.visible = showOverlay;
+      for (const c of this.overlay.children) c.visible = showOverlay;
+    }
+    this.skeletonVisible = showOverlay;
+    this.weightsOn = !!weights || debugMode === 'weights';
+  }
+
+  setSkeletonOverlay(on) {
+    this.skeletonToggle = on;
+  }
+
+  // ------------------------------------------------------------------ clips / motion
+  setClip(id, { heading = 0 } = {}) {
+    this.clock = 0;
+    this.currentClip = id;
+    this.treadmill = false;
+    this.lastActionPromise = null;
+    if (this.kind === 'custom') {
+      const c = this.clipMap.get(id);
+      if (!c) return null;
+      this.creature.setClip(id);
+      return c;
+    }
+    const a = this.animal;
+    const c = this.clipMap.get(id);
+    if (!c) return null;
+    if (c.kind === 'idle') {
+      a.stopAction(); a.stop();
+      this.group.position.set(0, 0, 0);
+    } else if (c.kind === 'move') {
+      a.stopAction();
+      this.treadmill = true;
+      a.move({ speed: c.speed, heading: 0, gait: c.gait });
+    } else if (c.kind === 'action') {
+      a.stop();
+      a.stopAction();
+      this.lastActionPromise = a.play(c.action);
+      this.group.position.set(0, 0, 0);
+    }
+    return c;
+  }
+
+  /** Play-tab driving: custom creatures get root transforms, library animals use follow(). */
+  drive(pos, vel, heading, speed) {
+    if (this.kind === 'library') {
+      this.animal.follow(pos, vel, { heading });
+      return;
+    }
+    this.creature.root.position.copy(pos);
+    this.creature.root.rotation.y = heading;
+  }
+
+  playAction(name) {
+    if (this.kind === 'library') {
+      return this.animal.play(name);
+    }
+    if (this.clipMap.has(name)) { this.creature.setClip(name); this.clock = 0; }
+    return Promise.resolve('done');
+  }
+
+  update(dt) {
+    this.clock += dt;
+    if (this.kind === 'custom') {
+      this.creature.update(dt);
+      return;
+    }
+    // finish one-shot action -> go back to idle after its nominal duration
+    this.animal.update(dt);
+    if (this.treadmill) {
+      const p = this.animal.position;
+      this.group.position.set(-p.x, 0, -p.z);
+    }
+    if (this.overlay.visible) this.updateLibraryOverlay();
+  }
+
+  idleForStudio() {
+    if (this.kind === 'library') {
+      this.animal.stopAction(); this.animal.stop();
+      this.treadmill = false; this.group.position.set(0, 0, 0);
+    } else {
+      this.creature.setClip('idle');
+    }
+    this.currentClip = 'idle';
+  }
+
+  dispose() {
+    if (this.kind === 'library') {
+      try { this.animal.dispose(); } catch (e) { /* ignore */ }
+      this.overlay.traverse((o) => {
+        if (o.isMesh) { o.geometry?.dispose?.(); o.material?.dispose?.(); }
+      });
+      this.overlayLineGeo?.dispose?.();
+      this.overlayMat?.dispose?.();
+    } else {
+      this.creature?.dispose?.();
+    }
+    this.group.removeFromParent();
+    this.group.clear();
+  }
+}
+
+const _m = new THREE.Matrix4();
+
+export async function createAdapter(recipe, opts) {
+  const a = new Adapter(recipe);
+  await a.init(opts);
+  return a;
+}

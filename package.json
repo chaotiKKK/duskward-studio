@@ -1,0 +1,35 @@
+{
+  "name": "duskward-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Duskward Studio recreation — prompt a creature, get a fully rigged and animated procedural three.js model.",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "electron:dev": "electron .",
+    "electron:build": "electron-builder --win"
+  },
+  "build": {
+    "appId": "com.duskward.studio",
+    "productName": "Duskward Studio",
+    "directories": { "output": "release" },
+    "files": ["dist/**/*", "electron/**/*"],
+    "win": { "target": "nsis" }
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.56.0",
+    "vite": "^7.2.0"
+  }
+}

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Duskward Studio</string>
+    <string name="title_activity_main">Duskward Studio</string>
+    <string name="package_name">com.duskward.studio</string>
+    <string name="custom_url_scheme">com.duskward.studio</string>
+</resources>
