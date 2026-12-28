@@ -8,6 +8,10 @@ const PALETTES = {
   violet: { skin: '#8a6aa8', skinDark: '#44305a', belly: '#c9b6d9', ridge: '#5e4478', eye: '#08060c', eyeGlow: '#ff9eff', claw: '#2c2038', node: '#ff9eff', mouth: '#241a30' },
   crimson: { skin: '#a84a44', skinDark: '#54201e', belly: '#d9a89a', ridge: '#7a2e2a', eye: '#0a0606', eyeGlow: '#ffb85a', claw: '#331412', node: '#ffb85a', mouth: '#2a1210' },
   obsidian: { skin: '#3a3e4a', skinDark: '#16181f', belly: '#7a7f8c', ridge: '#262a34', eye: '#020204', eyeGlow: '#ff4fd8', claw: '#101218', node: '#ff4fd8', mouth: '#14161c' },
+  gold: { skin: '#c99a3a', skinDark: '#6a4a1a', belly: '#eed9a0', ridge: '#9a742a', eye: '#0a0804', eyeGlow: '#fff0a0', claw: '#3a2a10', node: '#fff0a0', mouth: '#2a1e0a' },
+  azure: { skin: '#4f86b8', skinDark: '#223f5a', belly: '#b0d0e8', ridge: '#3a6a94', eye: '#04080c', eyeGlow: '#8fe8ff', claw: '#16283a', node: '#8fe8ff', mouth: '#101c28' },
+  ivory: { skin: '#d9d2c0', skinDark: '#7a7464', belly: '#f4efe2', ridge: '#b0a890', eye: '#0a0a0c', eyeGlow: '#a0ffe8', claw: '#3a352c', node: '#a0ffe8', mouth: '#2a2822' },
+  rose: { skin: '#c97a9a', skinDark: '#6a3048', belly: '#ecc0d2', ridge: '#9a506f', eye: '#0c0608', eyeGlow: '#ffb0d8', claw: '#3a1c28', node: '#ffb0d8', mouth: '#2a1420' },
 };
 
 function bodyRadius(f) {

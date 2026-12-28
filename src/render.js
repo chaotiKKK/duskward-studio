@@ -228,7 +228,7 @@ export class RenderMixin {
       <div class="export-card">
         <button class="export-btn" type="button" data-action="export-glb" ${busy ? 'disabled' : ''}>
           <span class="ex-ico">${ico('cube')}</span>
-          <span><b>${s.exportingGLB ? 'Building GLB…' : 'GLB model'}</b><small>Static mesh with vertex colours, for Blender or 3D viewers</small></span>
+          <span><b>${s.exportingGLB ? 'Building GLB…' : 'GLB model'}</b><small>Skeleton + baked clips, for Blender or 3D tools</small></span>
         </button>
         <button class="export-btn" type="button" data-action="record-turntable" ${busy ? 'disabled' : ''}>
           <span class="ex-ico">${ico('orbit')}</span>

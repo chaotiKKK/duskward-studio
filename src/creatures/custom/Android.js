@@ -9,6 +9,10 @@ const PALETTES = {
   ivory: { base: '#e2d8c4', plate: '#f4ead6', dark: '#5c5344', accent: '#c9a35a', glow: '#7fffe0', seam: '#3a342c' },
   rose: { base: '#e8b8b0', plate: '#f6d6ce', dark: '#5a3a3a', accent: '#f2c46a', glow: '#ff9ec4', seam: '#3d2626' },
   jade: { base: '#4a8f77', plate: '#7fbf9f', dark: '#1d3830', accent: '#e2c070', glow: '#b8ff8a', seam: '#122620' },
+  copper: { base: '#b8703a', plate: '#d99a62', dark: '#3a2414', accent: '#ffd9a0', glow: '#ffb347', seam: '#24160c' },
+  crimson: { base: '#a83a38', plate: '#cf6460', dark: '#3a1616', accent: '#f2c46a', glow: '#ff8a6a', seam: '#240e0e' },
+  violet: { base: '#6d4fa8', plate: '#9a7cd0', dark: '#2a1d48', accent: '#e2d0f5', glow: '#e0a0ff', seam: '#1a1230' },
+  cobalt: { base: '#3f6fb8', plate: '#6a9ce0', dark: '#16284a', accent: '#d0e2ff', glow: '#7fe0ff', seam: '#0e1a30' },
 };
 
 export class Android extends CustomCreature {

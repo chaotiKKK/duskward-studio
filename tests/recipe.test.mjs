@@ -37,6 +37,18 @@ const cases = [
   ['a green alien', 'alien', null],
   ['a rose-gold gynoid', 'android', 'Rose-gold gynoid'],
   ['a jade gynoid', 'android', 'Jade gynoid'],
+  ['a crimson android', 'android', 'Crimson android'],
+  ['a violet gynoid', 'android', 'Violet gynoid'],
+  ['a cobalt android', 'android', 'Cobalt android'],
+  ['a copper android', 'android', 'Copper android'],
+  ['a golden alien', 'alien', 'Golden alien'],
+  ['an azure alien', 'alien', 'Azure alien'],
+  ['an ivory alien', 'alien', 'Ivory alien'],
+  ['a rose alien', 'alien', 'Rose alien'],
+  ['an azure flying saucer', 'ufo', 'Azure saucer'],
+  ['a copper flying saucer', 'ufo', 'Copper saucer'],
+  ['a rose flying saucer', 'ufo', 'Rose saucer'],
+  ['a pearl flying saucer', 'ufo', 'Pearl saucer'],
   ['a cyborg', 'android', null],
   ['a mech', 'android', null],
   ['a robot', 'android', null],
@@ -120,6 +132,29 @@ test('compound prompts are not approximated as their first word', () => {
   assert.equal(parsePrompt('an ant lion').name, 'Antlion');
   assert.equal(parsePrompt('a bat-eared fox').species, 'fox');
   assert.equal(parsePrompt('a seal point cat').species, 'cat');
+});
+
+test('new palettes for android, alien and saucer map to the right palette id', () => {
+  const cases = [
+    ['a crimson android', 'android', 'crimson'],
+    ['a violet gynoid', 'android', 'violet'],
+    ['a cobalt android', 'android', 'cobalt'],
+    ['a copper android', 'android', 'copper'],
+    ['a golden alien', 'alien', 'gold'],
+    ['an azure alien', 'alien', 'azure'],
+    ['an ivory alien', 'alien', 'ivory'],
+    ['a rose alien', 'alien', 'rose'],
+    ['an azure flying saucer', 'ufo', 'azure'],
+    ['a copper flying saucer', 'ufo', 'copper'],
+    ['a rose flying saucer', 'ufo', 'rose'],
+    ['a pearl flying saucer', 'ufo', 'pearl'],
+  ];
+  for (const [prompt, custom, palette] of cases) {
+    const rec = parsePrompt(prompt);
+    assert.equal(rec.custom, custom, prompt);
+    assert.equal(rec.palette, palette, prompt);
+    assert.equal(rec.options.palette, palette, prompt);
+  }
 });
 
 test('suggestions avoid impossible feature claims and keep hero order', () => {

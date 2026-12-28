@@ -9,6 +9,10 @@ const PALETTES = {
   violet: { base: '#7a4dc0', dark: '#2a1850', patina: '#5a4a8a', accent: '#c9b0f0', glow: '#ffb8ff', lamp: '#ffe27a', beam: '#e0b0ff' },
   crimson: { base: '#b83a30', dark: '#3f1414', patina: '#6a4a3a', accent: '#e08a72', glow: '#ffd0a0', lamp: '#ffb347', beam: '#ffb8a0' },
   obsidian: { base: '#343946', dark: '#0e1016', patina: '#3a4a63', accent: '#8f9bb0', glow: '#ff5bd8', lamp: '#b06bff', beam: '#c88aff' },
+  azure: { base: '#3f78b8', dark: '#16284a', patina: '#4a6a9a', accent: '#b8d8f5', glow: '#9fe8ff', lamp: '#ffd36a', beam: '#b0e8ff' },
+  copper: { base: '#b8703a', dark: '#3a2414', patina: '#5a7a6a', accent: '#f0b884', glow: '#ffd0a0', lamp: '#ffb347', beam: '#ffd0a8' },
+  rose: { base: '#c06088', dark: '#3f1a2c', patina: '#7a5a7a', accent: '#f0b8d0', glow: '#ffb0d8', lamp: '#ffe27a', beam: '#ffc0e0' },
+  pearl: { base: '#d9d6ce', dark: '#4a4a52', patina: '#6a7a8a', accent: '#ffffff', glow: '#b8fff0', lamp: '#ffd36a', beam: '#d0fff8' },
 };
 
 export class Ufo extends CustomCreature {

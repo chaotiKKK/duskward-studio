@@ -57,8 +57,18 @@ test('signature clips beat generic action fallbacks per mood', () => {
   assert.equal(pickMoodAction(adapterFor('android'), { mood: 'playful' }), 'wave');
   assert.equal(pickMoodAction(adapterFor('alien'), { mood: 'friendly' }), 'psi');
   assert.equal(pickMoodAction(adapterFor('alien'), { mood: 'spooky' }), 'shriek');
-  assert.equal(pickMoodAction(adapterFor('ufo'), { mood: 'proud' }), 'beam');
+  assert.equal(pickMoodAction(adapterFor('ufo'), { mood: 'proud' }), 'spin');
   assert.equal(pickMoodAction(adapterFor('ufo'), { mood: 'playful' }), 'spin');
+});
+
+test('proud and royal wording picks the signature new clips', () => {
+  for (const phrase of ['a proud lion', 'a majestic stag', 'a regal dragon', 'a royal saucer', 'a noble alien', 'a kingly mantis', 'an imperial alien', 'a crowned alien', 'a dragon queen', 'a queen alien']) {
+    assert.equal(detectMood(phrase)?.id, 'proud', phrase);
+  }
+  assert.equal(pickMoodAction(adapterFor('dragon'), { mood: 'proud' }), 'roar');
+  assert.equal(pickMoodAction(adapterFor('mantis'), { mood: 'proud' }), 'threat');
+  assert.equal(pickMoodAction(adapterFor('alien'), { mood: 'proud' }), 'shriek');
+  assert.equal(pickMoodAction(adapterFor('ufo'), { mood: 'proud' }), 'spin');
 });
 
 test('Play mode default action exists for every custom creature', () => {

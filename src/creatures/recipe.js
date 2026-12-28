@@ -55,14 +55,17 @@ const CUSTOM_NAMES = {
   },
   android: {
     steel: 'Android', gold: 'Golden android', obsidian: 'Obsidian android', ivory: 'Ivory android',
-    rose: 'Rose-gold gynoid', jade: 'Jade gynoid',
+    rose: 'Rose-gold gynoid', jade: 'Jade gynoid', copper: 'Copper android', crimson: 'Crimson android',
+    violet: 'Violet android', cobalt: 'Cobalt android',
   },
   alien: {
     grey: 'Grey alien', green: 'Green alien', violet: 'Violet alien', crimson: 'Crimson alien', obsidian: 'Shadow alien',
+    gold: 'Golden alien', azure: 'Azure alien', ivory: 'Ivory alien', rose: 'Rose alien',
   },
   ufo: {
     chrome: 'Flying saucer', gold: 'Golden saucer', emerald: 'Emerald saucer', violet: 'Violet saucer',
-    crimson: 'Crimson saucer', obsidian: 'Obsidian saucer',
+    crimson: 'Crimson saucer', obsidian: 'Obsidian saucer', azure: 'Azure saucer', copper: 'Copper saucer',
+    rose: 'Rose saucer', pearl: 'Pearl saucer',
   },
 };
 
@@ -120,26 +123,38 @@ function pickButterflyPalette(p) {
 }
 function pickAndroidPalette(p) {
   if (W('rose|rose-?gold|pink').test(p)) return 'rose';
-  if (W('ivory|cream|white|pale|snow').test(p)) return 'ivory';
+  if (W('ivory|cream|white|pale|snow|pearl').test(p)) return 'ivory';
   if (W('obsidian|black|onyx|midnight|dark|shadow').test(p)) return 'obsidian';
+  if (W('crimson|red|scarlet|ruby|ember').test(p)) return 'crimson';
+  if (W('violet|purple|lavender|orchid|plum').test(p)) return 'violet';
+  if (W('cobalt|blue|azure|sapphire|teal|cyan|turquoise').test(p)) return 'cobalt';
+  if (W('copper|bronze|rust|rusty|orange|brown').test(p)) return 'copper';
   if (W('gold|golden|brass|gilded|yellow').test(p)) return 'gold';
-  if (W('jade|green|emerald').test(p)) return 'jade';
+  if (W('jade|green|emerald|mint').test(p)) return 'jade';
   if (W('female|girl|woman|gynoid|fembot').test(p)) return 'rose';
   return 'steel';
 }
 function pickAlienPalette(p) {
   if (W('green|lime|emerald|slime').test(p)) return 'green';
-  if (W('violet|purple|pink|lavender|orchid').test(p)) return 'violet';
-  if (W('crimson|red|scarlet|ruby').test(p)) return 'crimson';
-  if (W('obsidian|black|dark|shadow|void').test(p)) return 'obsidian';
+  if (W('rose|pink|magenta|blossom').test(p)) return 'rose';
+  if (W('violet|purple|lavender|orchid|plum').test(p)) return 'violet';
+  if (W('crimson|red|scarlet|ruby|ember').test(p)) return 'crimson';
+  if (W('obsidian|black|dark|shadow|void|onyx').test(p)) return 'obsidian';
+  if (W('gold|golden|yellow|amber|honey').test(p)) return 'gold';
+  if (W('azure|blue|cobalt|sapphire|teal|cyan|turquoise|aqua').test(p)) return 'azure';
+  if (W('ivory|white|bone|pale|pearl|cream').test(p)) return 'ivory';
   return 'grey';
 }
 function pickUfoPalette(p) {
   if (W('gold|golden|brass|yellow').test(p)) return 'gold';
   if (W('emerald|green|jade').test(p)) return 'emerald';
-  if (W('violet|purple|pink|lavender').test(p)) return 'violet';
-  if (W('crimson|red|scarlet|ruby').test(p)) return 'crimson';
-  if (W('obsidian|black|dark|shadow|stealth').test(p)) return 'obsidian';
+  if (W('rose|pink|magenta|blossom').test(p)) return 'rose';
+  if (W('violet|purple|lavender|orchid|plum').test(p)) return 'violet';
+  if (W('crimson|red|scarlet|ruby|ember').test(p)) return 'crimson';
+  if (W('obsidian|black|dark|shadow|stealth|onyx').test(p)) return 'obsidian';
+  if (W('azure|blue|cobalt|sapphire|cyan|teal|turquoise').test(p)) return 'azure';
+  if (W('copper|bronze|rust|rusty|orange|brown').test(p)) return 'copper';
+  if (W('pearl|ivory|white|cream|bone').test(p)) return 'pearl';
   return 'chrome';
 }
 

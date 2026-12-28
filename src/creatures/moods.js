@@ -36,9 +36,10 @@ export const MOODS = [
   },
   {
     id: 'proud', label: 'Proud',
-    re: W('proud|majestic|regal|royal|noble|elegant|heroic|brave|fearless|mighty|stately|dignified|kingly|queenly'),
+    re: W('proud|majestic|regal|royal|noble|elegant|heroic|brave|fearless|mighty|stately|dignified|kingly|queenly|king|queen|emperor|empress|prince|princess|imperial|sovereign|monarch|crowned|crown'),
     library: ['roar', 'rear', 'standup', 'display', 'alert', 'stomp', 'neigh', 'bleat', 'moo', 'strike'],
-    custom: ['roar', 'shriek', 'beam', 'wave', 'threat', 'display', 'fire', 'buffet', 'spin'],
+    // Signature showpiece actions first: dragon roar, mantis threat, alien shriek, saucer spin.
+    custom: ['roar', 'threat', 'shriek', 'spin', 'beam', 'wave', 'display', 'fire', 'buffet'],
   },
   {
     id: 'spooky', label: 'Spooky',
