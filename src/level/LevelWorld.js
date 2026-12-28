@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import * as U from '../creatures/custom/utils.js';
+import { DEFAULT_QUALITY } from '../quality.js';
 
 export const LEVEL_PRESETS = {
   sunset: {
@@ -148,6 +149,7 @@ function makeSkyMaterial(p) {
 export class LevelWorld {
   constructor(renderer) {
     this.renderer = renderer;
+    this.quality = DEFAULT_QUALITY;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(54, 1, 0.08, 480);
     this.clock = 0;
@@ -210,7 +212,26 @@ export class LevelWorld {
     this.buildLights(p, root);
     this.buildAtmosphere(p, root);
     this.buildPond(p, root);
+    this.applyQuality(this.quality);
     this.animateCamera(0);
+  }
+
+  applyQuality(q) {
+    if (!q) return;
+    this.quality = q;
+    if (this.sunLight) {
+      this.sunLight.castShadow = !!q.shadows;
+      const size = q.shadowSize || 1024;
+      if (this.sunLight.shadow.mapSize.x !== size) {
+        this.sunLight.shadow.mapSize.set(size, size);
+        if (this.sunLight.shadow.map) { this.sunLight.shadow.map.dispose(); this.sunLight.shadow.map = null; }
+      }
+    }
+    const pf = q.particles ?? 1;
+    if (this.fireflies) this.fireflies.geometry.setDrawRange(0, Math.max(1, Math.round(this.fireflySeeds.length * pf)));
+    if (this.flakes) this.flakes.pts.geometry.setDrawRange(0, Math.max(1, Math.round(this.flakes.n * pf)));
+    if (this.leaves) this.leaves.pts.geometry.setDrawRange(0, Math.max(1, Math.round(this.leaves.n * pf)));
+    if (this.rays) for (const r of this.rays) r.visible = q.rays !== false;
   }
 
   buildSky(p, root) {

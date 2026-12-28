@@ -212,6 +212,18 @@ export class Adapter {
     }
   }
 
+  /** Apply a render-quality tier (coat detail + motion LOD for library animals). */
+  applyQuality(q, transition = 0) {
+    if (!q) return;
+    this.qualityTier = q.coat;
+    if (this.kind === 'library' && this.animal) {
+      try {
+        this.animal.render?.setQuality?.(q.coat, { transition });
+        this.animal.setLod?.(q.lod || 0);
+      } catch (err) { /* quality is optional */ }
+    }
+  }
+
   // ------------------------------------------------------------------ stage / inspection views
   applyStage(rep, { skeleton = false, weights = false, wire = false } = {}) {
     this.stage = rep;

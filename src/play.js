@@ -32,6 +32,8 @@ export class PlayMixin {
     s.playAdapter = adapter; s.playLoading = false; s.view = 'play';
     s.playActionName = '';
     this.levelWorld.setPlayCreature(adapter);
+    this.applyQualityToAdapter(adapter);
+    this.qualityCtl?.reset(2);
     this.renderAll();
     this.showToast(`Use <b>W A S D</b> to move, <b>Shift</b> to sprint, <b>Space</b> for an action — <b>Esc</b> to exit.`, 4600);
   }

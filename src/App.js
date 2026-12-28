@@ -7,6 +7,7 @@ import { RenderMixin } from './render.js';
 import { FlowMixin } from './flow.js';
 import { PlayMixin } from './play.js';
 import * as C from './constants.js';
+import { AdaptiveQuality, QUALITY_LEVELS, detectStartTier } from './quality.js';
 const { esc, sleep, LOGO, ICONS, ico, TOOL_DEFS, HERO_CARDS, LEVEL_ROW_DEFS, FX_PRESETS, GIZMO, DEFAULT_LOADING_TEXT } = C;
 
 export class App extends RenderMixin {
@@ -25,6 +26,7 @@ export class App extends RenderMixin {
       levelReveal: 0, levelRevealing: false, levelRevealT: 0,
       playAdapter: null, playActionName: '',
       draft: '', heroDraft: '', toastTimer: 0, forgeSub: DEFAULT_LOADING_TEXT,
+      qualityMode: 'auto', qualityTier: 'high', qualityFps: 60, qualityTick: 0,
     };
     this.studioAdapter = null;
     this.playActionLabel = 'Action';
@@ -44,6 +46,15 @@ export class App extends RenderMixin {
       this.ro = new ResizeObserver(() => this.onResize());
       this.ro.observe(this.$('#stage'));
     }
+
+    // adaptive quality: start from device hints, then follow the measured frame rate
+    let savedQuality = 'auto';
+    try { savedQuality = localStorage.getItem('duskward-quality') || 'auto'; } catch (_) { /* ignore */ }
+    this.qualityCtl = new AdaptiveQuality({
+      startTier: detectStartTier(),
+      onChange: (tier, source) => this.onQualityChange(tier, source),
+    });
+    this.applyQualityMode(savedQuality, true);
 
     // boot: forge the hero creature
     this.$('#empty').classList.remove('show');
@@ -138,7 +149,7 @@ export class App extends RenderMixin {
   // ------------------------------------------------------------------ events
   bindEvents() {
     this.root.addEventListener('click', (e) => {
-      const t = e.target.closest('[data-tab],[data-rail],[data-action],[data-prompt],[data-clip],[data-tool],[data-fx],[data-fx-preset],[data-preset],[data-replay-stage]');
+      const t = e.target.closest('[data-tab],[data-rail],[data-action],[data-prompt],[data-clip],[data-tool],[data-fx],[data-fx-preset],[data-preset],[data-quality],[data-replay-stage]');
       if (!t) return;
       const d = t.dataset;
       if (d.tab) { this.setTab(d.tab); return; }
@@ -149,6 +160,7 @@ export class App extends RenderMixin {
       if (d.fx) { this.onFxToggle(d.fx); return; }
       if (d.fxPreset) { this.applyFxPreset(d.fxPreset); return; }
       if (d.preset) { this.setLevelPreset(d.preset); return; }
+      if (d.quality) { this.applyQualityMode(d.quality); return; }
       if (d.replayStage !== undefined) { this.startReplay(parseInt(d.replayStage, 10) || 0); return; }
       if (!d.action) return;
       switch (d.action) {
@@ -457,9 +469,45 @@ export class App extends RenderMixin {
     this.renderLeft();
   }
 
+  // ------------------------------------------------------------------ quality
+  applyQualityMode(mode, initial = false) {
+    const s = this.state;
+    const m = (mode === 'auto' || QUALITY_LEVELS[mode]) ? mode : 'auto';
+    s.qualityMode = m;
+    try { localStorage.setItem('duskward-quality', m); } catch (_) { /* ignore */ }
+    if (!initial) this.qualityCtl.reset(1.2);
+    if (m === 'auto') {
+      const start = initial ? detectStartTier() : this.qualityCtl.tier;
+      this.qualityCtl.setMode('auto', start);
+    } else {
+      this.qualityCtl.setMode(m, m);
+    }
+    if (!initial) this.renderLeft();
+  }
+
+  applyQualityToAdapter(adapter) {
+    if (!adapter) return;
+    adapter.applyQuality(QUALITY_LEVELS[this.state.qualityTier] || QUALITY_LEVELS.high, 0);
+  }
+
+  onQualityChange(tier, source) {
+    const s = this.state;
+    const q = QUALITY_LEVELS[tier] || QUALITY_LEVELS.high;
+    s.qualityTier = tier;
+    this.world.applyQuality(q);
+    this.levelWorld.applyQuality(q);
+    const ease = source === 'auto-down' || source === 'auto-up' ? 0.4 : 0;
+    if (s.adapter) s.adapter.applyQuality(q, ease);
+    if (s.playAdapter) s.playAdapter.applyQuality(q, ease);
+    if (source === 'auto-down') this.showToast(`Auto quality: switched to <b>${q.label}</b> to keep motion smooth.`, 2800);
+    else if (source === 'auto-up') this.showToast(`Auto quality: switched back to <b>${q.label}</b>.`, 2200);
+    if (source === 'auto-down' || source === 'auto-up') this.renderLeft();
+  }
+
   // ------------------------------------------------------------------ frame loop
   frame(now) {
     const rawDt = Math.max(0.001, (now - this.last) / 1000);
+    this.qualityCtl.sample(rawDt);
     const dt = Math.min(0.05, rawDt);
     const uiDt = Math.min(0.6, rawDt);
     this.last = now;
@@ -504,6 +552,13 @@ export class App extends RenderMixin {
     if (s.toastTimer > 0) {
       s.toastTimer -= uiDt;
       if (s.toastTimer <= 0) this.$('#toast').classList.remove('show');
+    }
+    s.qualityTick += uiDt;
+    if (s.qualityTick > 0.5) {
+      s.qualityTick = 0;
+      s.qualityFps = Math.round(this.qualityCtl.fps);
+      const qf = this.$('#quality-fps');
+      if (qf) qf.textContent = `${s.qualityFps} fps`;
     }
     requestAnimationFrame(this.frame);
   }

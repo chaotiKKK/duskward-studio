@@ -5,6 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import * as U from '../creatures/custom/utils.js';
+import { DEFAULT_QUALITY } from '../quality.js';
 
 function makeBackdropMaterial() {
   return new THREE.ShaderMaterial({
@@ -71,8 +72,9 @@ export class StudioWorld {
   constructor(canvas, container) {
     this.canvas = canvas;
     this.container = container;
+    this.quality = DEFAULT_QUALITY;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false, preserveDrawingBuffer: false });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.quality.pixelRatio));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.02;
@@ -214,6 +216,23 @@ export class StudioWorld {
     this.fxGroup.add(this.halo);
   }
 
+  applyQuality(q) {
+    if (!q) return;
+    this.quality = q;
+    const pr = Math.min(window.devicePixelRatio || 1, q.pixelRatio || 1);
+    this.renderer.setPixelRatio(pr);
+    this.composer.setPixelRatio(pr);
+    this.renderer.shadowMap.enabled = !!q.shadows;
+    this.bloom.enabled = !!q.bloom;
+    this.key.castShadow = !!q.shadows;
+    const size = q.shadowSize || 1024;
+    if (this.key.shadow.mapSize.x !== size) {
+      this.key.shadow.mapSize.set(size, size);
+      if (this.key.shadow.map) { this.key.shadow.map.dispose(); this.key.shadow.map = null; }
+    }
+    this.resize();
+  }
+
   setCinemaCss(on) {
     this.cinema = on;
     this.renderer.toneMappingExposure = on ? 1.08 : 1.02;
@@ -295,7 +314,7 @@ export class StudioWorld {
     this.fxConfig = { ...this.fxConfig, ...cfg };
   }
   syncFxVisibility(stageFinal) {
-    const show = this.fxTab && stageFinal && this.adapter;
+    const show = this.fxTab && stageFinal && this.adapter && this.quality.fx !== false;
     this.fxGroup.visible = show;
     if (!show) return;
     const c = this.fxConfig;
@@ -402,7 +421,8 @@ export class StudioWorld {
   }
 
   render() {
-    this.composer.render();
+    if (this.bloom && this.bloom.enabled) this.composer.render();
+    else this.renderer.render(this.scene, this.camera);
   }
 
   dispose() {

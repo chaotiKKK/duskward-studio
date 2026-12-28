@@ -2,6 +2,7 @@ import { LEVEL_PRESETS } from './level/LevelWorld.js';
 import { parsePrompt, HERO_PROMPT, SUGGESTIONS, levelFromPreset } from './creatures/recipe.js';
 import { clipLabel, fmt } from './creatures/Adapter.js';
 import * as C from './constants.js';
+import { QUALITY_LEVELS } from './quality.js';
 const { esc, ico, TOOL_DEFS, LEVEL_ROW_DEFS, DEFAULT_LOADING_TEXT } = C;
 
 export class RenderMixin {
@@ -303,6 +304,11 @@ export class RenderMixin {
         <button class="chip" type="button" data-fx-preset="cinematic">Cinematic</button>
         <button class="chip" type="button" data-fx-preset="clear">Clear</button>
       </div>
+      <div class="section-title"><span>Performance</span><small id="quality-fps">${Math.round(s.qualityFps || 60)} fps</small></div>
+      <div class="chip-row">
+        ${[['auto', 'Auto'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']].map(([id, label]) => `<button class="chip ${s.qualityMode === id ? 'active' : ''}" type="button" data-quality="${id}" title="Render quality: ${label}">${label}</button>`).join('')}
+      </div>
+      <div class="info-card"><h4>Quality — now ${esc((QUALITY_LEVELS[s.qualityTier] || QUALITY_LEVELS.high).label)}</h4><p>${s.qualityMode === 'auto' ? 'Auto watches the frame rate. When a device runs slow it lowers render resolution, shadows, bloom and coat detail. When the frame rate recovers it raises them again.' : 'Manual quality. Pick Auto to let the app adapt to the device.'}</p></div>
       <div class="info-card"><h4>Stage lighting</h4><p>These controls sit on top of the Model toolbar. <b>Lit</b> toggles the studio key light, <b>Light</b> warms the fill and rim, and <b>Cinema</b> adds letterbox bars and vignette.</p></div>`;
   }
 

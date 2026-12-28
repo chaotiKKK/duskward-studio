@@ -77,6 +77,7 @@ export class FlowMixin {
 
     this.studioAdapter = adapter;
     s.adapter = adapter; s.plan = buildPlan(adapter);
+    this.applyQualityToAdapter(adapter);
     s.building = false; s.lastBuildMs = elapsed; s.forgeSub = DEFAULT_LOADING_TEXT;
     s.toolbar = { skeleton: false, weights: false };
     this.world.setAdapter(adapter);
@@ -115,6 +116,7 @@ export class FlowMixin {
     if (wasPlay && tab !== 'play') await this.exitPlay();
     if (tab === 'levels' || tab === 'play') this.settleStudio();
     s.tab = tab;
+    if (tab === 'levels' || tab === 'play') this.qualityCtl?.reset(1.5);
     if (tab === 'levels') {
       this.world.setFxTab(false);
       this.ensureLevel();

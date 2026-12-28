@@ -1,6 +1,6 @@
 {
   "name": "duskward-studio",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "type": "module",
   "description": "Duskward Studio recreation — prompt a creature, get a fully rigged and animated procedural three.js model.",
@@ -15,9 +15,16 @@
   "build": {
     "appId": "com.duskward.studio",
     "productName": "Duskward Studio",
-    "directories": { "output": "release" },
-    "files": ["dist/**/*", "electron/**/*"],
-    "win": { "target": "nsis" }
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*"
+    ],
+    "win": {
+      "target": "nsis"
+    }
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.1",
