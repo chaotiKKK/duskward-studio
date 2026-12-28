@@ -51,9 +51,10 @@ export function getDailyChallenge(dateKey = todayKey()) {
 // Stable identity for a recipe, so two wordings of the same animal share a record.
 export function creatureKey(rec) {
   if (!rec) return '';
-  if (rec.source === 'custom') return `custom:${rec.custom}:${rec.palette || ''}`;
+  const mood = rec.mood || '';
+  if (rec.source === 'custom') return `custom:${rec.custom}:${rec.palette || ''}:${rec.options?.size || ''}:${mood}`;
   const o = rec.options || {};
-  return `lib:${rec.species || 'unknown'}:${o.variant || ''}:${o.age || ''}:${o.sex || ''}`;
+  return `lib:${rec.species || 'unknown'}:${o.variant || ''}:${o.age || ''}:${o.sex || ''}:${o.overrides?.size ?? ''}:${mood}`;
 }
 
 export function bestKey(creature, levelPreset) {

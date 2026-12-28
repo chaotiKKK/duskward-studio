@@ -6,14 +6,16 @@ import * as THREE from 'three';
  * skinned library animals so the studio pipeline can replay build stages for all of them.
  */
 export class CustomCreature {
-  constructor({ clips = [], radius = 1, center = new THREE.Vector3(0, 0.5, 0), flyY = 0 } = {}) {
+  constructor({ clips = [], radius = 1, center = new THREE.Vector3(0, 0.5, 0), flyY = 0, size = 1 } = {}) {
     this.root = new THREE.Group();
     this.root.name = 'creature-root';
+    this.size = size;
+    if (size !== 1) this.root.scale.setScalar(size);
     this.model = new THREE.Group();
     this.root.add(this.model);
     this.root.userData.creature = this;
     this.clips = clips;
-    this.info = { radius, center: center.clone(), flyY };
+    this.info = { radius: radius * size, center: center.clone().multiplyScalar(size), flyY: flyY * size };
     this.rigPoints = [];
     this.rigBones = [];
     this.rigColors = {};

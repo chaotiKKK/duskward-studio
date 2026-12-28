@@ -75,6 +75,8 @@ function buildLibraryPlan(adapter, rec) {
         `Species: ${sp.name}${sp.latin ? ` (${sp.latin})` : ''}`,
         `${fmt(stats.vertices)} vertices · ${fmt(stats.triangles)} triangles`,
         `${stats.joints} bones · ${totalClips} clips`,
+        ...(rec.moodLabel ? [`Mood: ${rec.moodLabel}`] : []),
+        ...(rec.sizeLabel ? [`Size: ${rec.sizeLabel} (${rec.sizeMul}×)`] : []),
       ],
     },
   };
@@ -104,7 +106,7 @@ function customRowsFor(custom, adapter) {
         { id: 'plating', label: 'Plating', rep: 'final', dur: 0.55, reveal: 7 },
         { id: 'motion', label: 'Motion', rep: 'final', dur: 0.55, reveal: 9 },
       ],
-      summary: `A ${adapter.recipe.palette === 'crimson' ? 'dark crimson' : adapter.recipe.palette} dragon with a hand-rolled spline spine, ${stats.joints} rig joints and scalloped wing membranes. ${tris} triangles, five clips including live fire breath.`,
+      summary: `${/dragon/i.test(adapter.recipe.name) ? `A ${adapter.recipe.palette === 'crimson' ? 'dark crimson' : adapter.recipe.palette} dragon` : `A ${adapter.recipe.name}`} with a hand-rolled spline spine, ${stats.joints} rig joints and scalloped wing membranes. ${tris} triangles, five clips including live fire breath.`,
     };
   }
   if (custom === 'robot') {
@@ -192,6 +194,8 @@ function buildCustomPlan(adapter, rec) {
         `Class: ${adapter.creature.constructor.name}`,
         `${fmt(adapter.stats.triangles)} triangles · ${adapter.stats.joints} rig joints`,
         `${totalClips} clips: ${adapter.clips.map((c) => c.label).join(', ')}`,
+        ...(rec.moodLabel ? [`Mood: ${rec.moodLabel}`] : []),
+        ...(rec.sizeLabel ? [`Size: ${rec.sizeLabel} (${rec.sizeMul}×)`] : []),
       ],
     },
   };

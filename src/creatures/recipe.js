@@ -1,4 +1,5 @@
 import { hashString } from './custom/utils.js';
+import { detectMood } from './moods.js';
 
 export const HERO_PROMPT = 'a snow leopard with thick winter fur, pale eyes and a long tail';
 
@@ -16,7 +17,6 @@ export const SUGGESTIONS = [
 ];
 
 const W = (s) => new RegExp(`\\b(?:${s})\\b`, 'i');
-const has = (text, re) => re.test(text);
 
 const LEVEL_PRESETS = [
   { id: 'sunset', name: 'Sunset ruins', re: W('sunset|dusk|golden hour|evening|warm light'), summary: 'Forest path with ruined stone arches in low golden sun.' },
@@ -26,82 +26,126 @@ const LEVEL_PRESETS = [
   { id: 'dawn', name: 'Dawn ruins', re: W('dawn|sunrise|morning|daybreak'), summary: 'Forest path with misty pink light breaking through ancient arches.' },
 ];
 
-const DARK_RED = { crimson: 'Crimson', obsidian: 'Obsidian', azure: 'Azure', frost: 'Frost', emerald: 'Emerald', gold: 'Golden' };
+// ------------------------------------------------------------------ custom showpieces
+const CUSTOM_NAMES = {
+  dragon: {
+    crimson: 'Dragon', obsidian: 'Obsidian dragon', azure: 'Azure dragon', frost: 'Frost dragon',
+    emerald: 'Emerald dragon', gold: 'Golden dragon', violet: 'Violet dragon', copper: 'Copper dragon', ivory: 'Ivory dragon',
+  },
+  robot: {
+    rust: 'Rusty robot dog', steel: 'Steel robot dog', gold: 'Golden robot dog',
+    copper: 'Copper robot dog', obsidian: 'Obsidian robot dog', ivory: 'Ivory robot dog',
+  },
+  mantis: {
+    jade: 'Praying mantis', orchard: 'Amber praying mantis', orchid: 'Orchid praying mantis', teal: 'Teal praying mantis',
+    crimson: 'Crimson praying mantis', obsidian: 'Obsidian praying mantis', frost: 'Frost praying mantis',
+  },
+  butterfly: {
+    monarch: 'Monarch butterfly', morpho: 'Blue morpho butterfly', swallowtail: 'Tiger swallowtail butterfly',
+    glass: 'Glasswing butterfly', ivory: 'Ivory ghost butterfly', violet: 'Violet emperor butterfly',
+    crimson: 'Crimson swallowtail butterfly', emerald: 'Emerald birdwing butterfly',
+  },
+};
 
-function customName(kind, palette, prompt) {
-  if (kind === 'dragon') return palette === 'crimson' ? 'Dragon' : `${DARK_RED[palette]} dragon`;
-  if (kind === 'robot') return palette === 'rust' ? 'Rusty robot dog' : palette === 'steel' ? 'Steel robot dog' : 'Golden robot dog';
-  if (kind === 'mantis') {
-    if (palette === 'orchid') return 'Orchid praying mantis';
-    if (palette === 'orchard') return 'Amber praying mantis';
-    if (palette === 'teal') return 'Teal praying mantis';
-    return 'Praying mantis';
-  }
-  if (kind === 'butterfly') {
-    return { monarch: 'Monarch butterfly', morpho: 'Blue morpho butterfly', swallowtail: 'Tiger swallowtail butterfly', glass: 'Glasswing butterfly', ivory: 'Ivory ghost butterfly' }[palette] || 'Monarch butterfly';
-  }
-  return 'Procedural creature';
+function customName(kind, palette) {
+  return (CUSTOM_NAMES[kind] && CUSTOM_NAMES[kind][palette]) || 'Procedural creature';
 }
 
 function pickDragonPalette(p) {
-  if (W('black|obsidian|shadow|void|night|charcoal').test(p)) return 'obsidian';
-  if (W('white|frost|ice|icy|snow|pale').test(p)) return 'frost';
-  if (W('blue|azure|sapphire|sky|ocean|cobalt').test(p)) return 'azure';
-  if (W('green|emerald|forest|jade|moss').test(p)) return 'emerald';
-  if (W('gold|golden|yellow|brass|gilded').test(p)) return 'gold';
+  if (W('crimson|red|scarlet|ruby|blood').test(p) && !W('black|obsidian|onyx|midnight|void').test(p)) return 'crimson';
+  if (W('black|obsidian|onyx|midnight|void|shadow|charcoal|dark').test(p)) return 'obsidian';
+  if (W('copper|bronze|rust|rusty|brown|chocolate').test(p)) return 'copper';
+  if (W('violet|purple|lavender|plum|magenta|pink|rose|amethyst|orchid').test(p)) return 'violet';
+  if (W('ivory|cream|bone|parchment').test(p)) return 'ivory';
+  if (W('white|frost|ice|icy|snow|snowy|pale|arctic|silver|grey|gray').test(p)) return 'frost';
+  if (W('blue|azure|sapphire|sky|ocean|cobalt|teal|cyan|turquoise').test(p)) return 'azure';
+  if (W('green|emerald|forest|jade|moss|lime').test(p)) return 'emerald';
+  if (W('gold|golden|yellow|brass|gilded|amber|orange|honey').test(p)) return 'gold';
   return 'crimson';
 }
 function pickRobotPalette(p) {
-  if (W('chrome|silver|steel|polished|clean|blue').test(p) && !W('rust|rusty|rusted|corroded').test(p)) return 'steel';
-  if (W('gold|golden|brass|gilded|bronze').test(p)) return 'gold';
+  if (W('ivory|cream|white|pale|snow|frost').test(p)) return 'ivory';
+  if (W('obsidian|black|onyx|midnight|dark|shadow|void').test(p)) return 'obsidian';
+  if (W('copper|bronze|red|crimson|orange|scarlet').test(p)) return 'copper';
+  if (W('chrome|silver|steel|polished|clean|blue|grey|gray').test(p) && !W('rust|rusty|rusted|corroded').test(p)) return 'steel';
+  if (W('gold|golden|brass|gilded|yellow').test(p)) return 'gold';
   return 'rust';
 }
 function pickMantisPalette(p) {
-  if (W('pink|purple|orchid|magenta|violet|rose').test(p)) return 'orchid';
-  if (W('orange|amber|gold|yellow|brown|desert').test(p)) return 'orchard';
+  if (W('crimson|red|scarlet|ruby').test(p)) return 'crimson';
+  if (W('obsidian|black|onyx|midnight|dark|shadow').test(p)) return 'obsidian';
+  if (W('frost|white|pale|ivory|snow|ice|icy|silver|grey|gray').test(p)) return 'frost';
+  if (W('pink|purple|orchid|magenta|violet|rose|lavender').test(p)) return 'orchid';
+  if (W('orange|amber|gold|yellow|brown|desert|honey').test(p)) return 'orchard';
   if (W('blue|teal|cyan|turquoise|aqua').test(p)) return 'teal';
   return 'jade';
 }
 function pickButterflyPalette(p) {
-  if (W('blue|morpho|sapphire|azure').test(p)) return 'morpho';
-  if (W('yellow|swallowtail|tiger').test(p)) return 'swallowtail';
+  if (W('blue|morpho|sapphire|azure|cobalt').test(p)) return 'morpho';
+  if (W('yellow|swallowtail|tiger|gold').test(p)) return 'swallowtail';
   if (W('glass|clear|transparent|glasswing').test(p)) return 'glass';
   if (W('white|ivory|cream|ghost|pale').test(p)) return 'ivory';
+  if (W('purple|violet|lavender|pink|rose|magenta|orchid|plum').test(p)) return 'violet';
+  if (W('red|crimson|scarlet|ruby|orange|ember').test(p)) return 'crimson';
+  if (W('green|emerald|jade|moss').test(p)) return 'emerald';
   return 'monarch';
 }
 
 function customRecipe(kind, prompt, p, hash) {
+  const seed = (hash % 50) + 1;
   if (kind === 'dragon') {
     const palette = pickDragonPalette(p);
-    const seed = (hash % 50) + 1;
     return {
-      kind: 'creature', source: 'custom', custom: 'dragon', name: customName('dragon', palette, p), latin: 'Draco proceduralis',
+      kind: 'creature', source: 'custom', custom: 'dragon', name: customName('dragon', palette), latin: 'Draco proceduralis',
       prompt, palette, seed, options: { seed, palette },
       blurb: 'Hand-built in code: a deformable spline spine, scalloped wing membranes and a live fire-breath emitter.',
     };
   }
+  if (kind === 'dinosaur') {
+    let name = 'Dinosaur', latin = 'Dinosauria';
+    if (W('t-?rex|tyrannosaurus|trex').test(p)) { name = 'Tyrannosaurus rex'; latin = 'Tyrannosaurus rex'; }
+    else if (W('raptor|velociraptor|deinonychus').test(p)) { name = 'Velociraptor'; latin = 'Velociraptor mongoliensis'; }
+    else if (W('stegosaurus').test(p)) { name = 'Stegosaurus'; latin = 'Stegosaurus stenops'; }
+    else if (W('triceratops').test(p)) { name = 'Triceratops'; latin = 'Triceratops horridus'; }
+    else if (W('brachiosaurus|diplodocus|apatosaurus|sauropod').test(p)) { name = 'Brachiosaurus'; latin = 'Brachiosaurus altithorax'; }
+    else if (W('spinosaurus').test(p)) { name = 'Spinosaurus'; latin = 'Spinosaurus aegyptiacus'; }
+    else if (W('ankylosaurus').test(p)) { name = 'Ankylosaurus'; latin = 'Ankylosaurus magniventris'; }
+    else if (W('pterodactyl|pteranodon|pterosaur').test(p)) { name = 'Pteranodon'; latin = 'Pteranodon longiceps'; }
+    const picked = pickDragonPalette(p);
+    const palette = picked === 'crimson' ? 'emerald' : picked;
+    return {
+      kind: 'creature', source: 'custom', custom: 'dragon', name, latin,
+      prompt, palette, seed, options: { seed, palette },
+      blurb: 'Built in code on the dragon rig: a spline spine, heavy jaws, scalloped wing membranes and a live fire-breath emitter.',
+    };
+  }
+  if (kind === 'phoenix') {
+    const palette = W('blue|azure|frost|white|silver').test(p) ? 'frost' : W('emerald|green').test(p) ? 'emerald' : W('violet|purple|pink').test(p) ? 'violet' : 'gold';
+    return {
+      kind: 'creature', source: 'custom', custom: 'dragon', name: 'Phoenix', latin: 'Phoenix proceduralis',
+      prompt, palette, seed, options: { seed, palette },
+      blurb: 'A fire bird built in code on the dragon rig, with glowing embers, ember wings and a live fire-breath emitter.',
+    };
+  }
   if (kind === 'robot') {
     const palette = pickRobotPalette(p);
-    const seed = (hash % 50) + 1;
     return {
-      kind: 'creature', source: 'custom', custom: 'robot', name: customName('robot', palette, p), latin: 'Canis mechanicus',
+      kind: 'creature', source: 'custom', custom: 'robot', name: customName('robot', palette), latin: 'Canis mechanicus',
       prompt, palette, seed, options: { seed, palette },
       blurb: 'Hand-built in code: riveted plates, brass hydraulics and glowing lens eyes, animated by procedural joint rigs.',
     };
   }
   if (kind === 'mantis') {
     const palette = pickMantisPalette(p);
-    const seed = (hash % 50) + 1;
     return {
-      kind: 'creature', source: 'custom', custom: 'mantis', name: customName('mantis', palette, p), latin: 'Mantis religiosa',
+      kind: 'creature', source: 'custom', custom: 'mantis', name: customName('mantis', palette), latin: 'Mantis religiosa',
       prompt, palette, seed, options: { seed, palette },
       blurb: 'Hand-built in code: a glossy clearcoat exoskeleton, spined raptorial forelegs and animated leaf wing cases.',
     };
   }
   const palette = pickButterflyPalette(p);
-  const seed = (hash % 50) + 1;
   return {
-    kind: 'creature', source: 'custom', custom: 'butterfly', name: customName('butterfly', palette, p), latin: 'Lepidoptera proceduralis',
+    kind: 'creature', source: 'custom', custom: 'butterfly', name: customName('butterfly', palette), latin: 'Lepidoptera proceduralis',
     prompt, palette, seed, options: { seed, palette },
     blurb: 'Hand-built in code: painted wing membranes on a flapping rig, with drifting pollen motes.',
   };
@@ -114,62 +158,139 @@ function lib(over) {
   };
 }
 
+const SONGBIRDS = [
+  [/woodpecker/, 'Woodpecker', 'Picidae', 0.68],
+  [/kingfisher/, 'Kingfisher', 'Alcedinidae', 0.58],
+  [/hummingbird/, 'Hummingbird', 'Trochilidae', 0.3],
+  [/swallow/, 'Swallow', 'Hirundinidae', 0.48],
+  [/cardinal/, 'Northern cardinal', 'Cardinalis cardinalis', 0.5],
+  [/bluebird|blue\s*bird/, 'Bluebird', 'Sialia', 0.48],
+  [/goldfinch/, 'Goldfinch', 'Carduelis carduelis', 0.42],
+  [/robin/, 'Robin', 'Erithacus rubecula', 0.54],
+  [/sparrow/, 'Sparrow', 'Passer domesticus', 0.5],
+  [/finch/, 'Finch', 'Fringillidae', 0.45],
+  [/canary/, 'Canary', 'Serinus canaria', 0.45],
+  [/wren/, 'Wren', 'Troglodytidae', 0.4],
+  [/starling/, 'Starling', 'Sturnus vulgaris', 0.56],
+  [/thrush/, 'Thrush', 'Turdus philomelos', 0.62],
+  [/nightingale/, 'Nightingale', 'Luscinia megarhynchos', 0.5],
+  [/mockingbird/, 'Mockingbird', 'Mimus polyglottos', 0.62],
+  [/oriole/, 'Oriole', 'Oriolidae', 0.52],
+  [/lark/, 'Lark', 'Alaudidae', 0.55],
+  [/bunting/, 'Bunting', 'Emberiza', 0.45],
+  [/warbler/, 'Warbler', 'Sylviidae', 0.4],
+  [/chickadee/, 'Chickadee', 'Poecile', 0.4],
+];
+
 const RULES = [
+  // ---- lizards and crocodilians: snake rig with a shorter, heavier body
   {
-    re: W('snow\\s*leopard|snowleopard|leopard|panther|ounce'),
-    make: (prompt, p, hash) => lib({
-      species: 'snowleopard', name: 'Snow leopard', latin: 'Panthera uncia',
-      options: { seed: 1, quality: 'high', sex: /female|lioness|she$/.test(p) && !/male/.test(p) ? 'female' : 'female', age: W('cub|baby|kit|juvenile|young').test(p) ? 'juvenile' : 'adult' },
-      blurb: 'A custom fork of the lion rig with a longer, heavier tail, thicker winter coat, rosettes and pale eyes.',
-    }),
+    re: W('lizard|gecko|iguana|chameleon|skink|anole|komodo|monitor\\s*lizard|bearded\\s*dragon|crocodile|croc|alligator|gator|caiman|gila\\s*monster'),
+    make: (prompt, p) => {
+      const base = { seed: 8, quality: 'high', variant: 'corn' };
+      const juv = W('baby|hatchling|juvenile|young').test(p);
+      if (W('crocodile|croc|alligator|gator|caiman').test(p)) {
+        const name = W('alligator|gator').test(p) ? 'Alligator' : W('caiman').test(p) ? 'Caiman' : 'Crocodile';
+        return lib({ species: 'snake', name: juv ? `${name} hatchling` : name, latin: 'Crocodylia', options: { ...base, age: juv ? 'juvenile' : 'adult', overrides: { size: 1.45, shape: { length: 1.05, girth: 2.35, head: 1.85, tail: 1.05 } } }, blurb: 'A scaled reptile built on the snake rig with a heavy body, broad jaws and a long tail.' });
+      }
+      if (W('komodo|monitor').test(p)) return lib({ species: 'snake', name: 'Komodo dragon', latin: 'Varanus komodoensis', options: { ...base, overrides: { size: 1.0, shape: { length: 0.9, girth: 1.45, head: 1.35, tail: 1.05 } } }, blurb: 'A big monitor lizard built on the snake rig with a heavier body and a broad head.' });
+      if (W('gecko').test(p)) return lib({ species: 'snake', name: W('leopard').test(p) ? 'Leopard gecko' : 'Gecko', latin: 'Gekkota', options: { ...base, overrides: { size: 0.34, shape: { length: 0.58, girth: 1.18, head: 1.3, tail: 0.9 } } }, blurb: 'A small wall-climbing lizard built on the snake rig with a compact body and wide head.' });
+      if (W('iguana').test(p)) return lib({ species: 'snake', name: 'Iguana', latin: 'Iguana iguana', options: { ...base, overrides: { size: 0.85, shape: { length: 0.82, girth: 1.25, head: 1.18, tail: 1.15 } } }, blurb: 'A large plant-eating lizard built on the snake rig with a deep body and a long tail.' });
+      if (W('chameleon').test(p)) return lib({ species: 'snake', name: 'Chameleon', latin: 'Chamaeleonidae', options: { ...base, overrides: { size: 0.45, shape: { length: 0.55, girth: 1.38, head: 1.28, tail: 0.85 } } }, blurb: 'A slow-climbing lizard built on the snake rig with a tall body and a curled tail.' });
+      return lib({ species: 'snake', name: 'Lizard', latin: 'Lacertilia', options: { ...base, overrides: { size: 0.55, shape: { length: 0.72, girth: 1.16, head: 1.22, tail: 1.05 } } }, blurb: 'A scaled reptile built on the snake rig with a shorter body, a stronger jaw and a long tail.' });
+    },
+  },
+  // ---- big cats
+  {
+    re: W('snow\\s*leopard|snowleopard|leopard|panther|ounce|tiger|jaguar|ocelot'),
+    make: (prompt, p) => {
+      const juv = W('cub|baby|kit|juvenile|young').test(p);
+      const age = juv ? 'juvenile' : 'adult';
+      if (W('tiger').test(p)) {
+        const white = W('white|snow|pale|ivory').test(p);
+        return lib({ species: 'snowleopard', name: juv ? 'Tiger cub' : white ? 'White tiger' : 'Tiger', latin: 'Panthera tigris', options: { seed: 14, quality: 'high', age, variant: 'snow', overrides: { coatWarmth: 1.0, coatLightness: white ? 0.4 : 0.18, size: 1.12 } }, blurb: 'A big striped cat built on the snow leopard rig with a heavier build and a warm orange coat.' });
+      }
+      if (W('jaguar').test(p)) return lib({ species: 'snowleopard', name: juv ? 'Jaguar cub' : 'Jaguar', latin: 'Panthera onca', options: { seed: 15, quality: 'high', age, variant: 'snow', overrides: { coatWarmth: 0.8, coatLightness: -0.2, size: 1.05 } }, blurb: 'A stocky spotted cat built on the snow leopard rig with a broad head and a warm coat.' });
+      if (W('panther').test(p)) {
+        const black = W('black|dark|obsidian|shadow|night|midnight').test(p);
+        return lib({ species: 'snowleopard', name: juv ? 'Panther cub' : black ? 'Black panther' : 'Panther', latin: black ? 'Panthera pardus (melanistic)' : 'Panthera pardus', options: { seed: 16, quality: 'high', age, variant: 'snow', overrides: { coatWarmth: black ? -0.6 : 0.2, coatLightness: black ? -0.55 : 0, size: 1.02 } }, blurb: 'A sleek big cat built on the snow leopard rig with a long tail and quiet footfalls.' });
+      }
+      if (W('ocelot').test(p)) return lib({ species: 'snowleopard', name: 'Ocelot', latin: 'Leopardus pardalis', options: { seed: 17, quality: 'high', age, variant: 'snow', overrides: { coatWarmth: 0.9, coatLightness: 0.1, size: 0.78 } }, blurb: 'A small spotted wild cat built on the snow leopard rig with a warm coat and ringed tail.' });
+      if (W('leopard').test(p) && W('white|snow|pale').test(p) && !W('snow\\s*leopard|snowleopard').test(p)) {
+        return lib({ species: 'snowleopard', name: 'White leopard', latin: 'Panthera pardus', options: { seed: 18, quality: 'high', age, variant: 'snow', overrides: { coatLightness: 0.4 } }, blurb: 'A pale leopard built on the snow leopard rig with a light winter coat.' });
+      }
+      return lib({
+        species: 'snowleopard', name: 'Snow leopard', latin: 'Panthera uncia',
+        options: { seed: 1, quality: 'high', sex: /female|lioness|she$/.test(p) && !/male/.test(p) ? 'female' : 'female', age },
+        blurb: 'A custom fork of the lion rig with a longer, heavier tail, thicker winter coat, rosettes and pale eyes.',
+      });
+    },
   },
   {
-    re: W('lion|lioness'),
-    make: (prompt, p, hash) => {
+    re: W('lion|lioness|cougar|puma|mountain\\s*lion'),
+    make: (prompt, p) => {
+      if (W('cougar|puma|mountain\\s*lion').test(p)) {
+        const cub = W('cub|baby|kitten|juvenile').test(p);
+        return lib({ species: 'lion', name: cub ? 'Cougar cub' : 'Cougar', latin: 'Puma concolor', options: { seed: 21, quality: 'high', sex: 'female', age: cub ? 'juvenile' : 'adult', variant: 'tawny' }, blurb: 'A maneless big cat built on the lion rig with a tawny coat and a long, low prowl.' });
+      }
       const female = W('lioness|female|she-lion').test(p);
       const cub = W('cub|baby|whelp|juvenile').test(p);
+      const white = W('white|pale|snow|snowy|ivory').test(p);
       return lib({
-        species: 'lion', name: female ? 'Lioness' : cub ? 'Lion cub' : 'Lion', latin: 'Panthera leo',
-        options: { seed: 5, quality: 'high', sex: female || cub ? 'female' : 'male', age: cub ? 'juvenile' : 'adult', ...(W('white|pale').test(p) ? { variant: 'white' } : {}) },
+        species: 'lion', name: cub ? 'Lion cub' : white ? 'White lion' : female ? 'Lioness' : 'Lion', latin: 'Panthera leo',
+        options: { seed: 5, quality: 'high', sex: female || cub ? 'female' : 'male', age: cub ? 'juvenile' : 'adult', ...(white ? { variant: 'white' } : {}) },
         blurb: 'SDF-sculpted lion with a full mane, weighted skeleton and IK gaits.',
       });
     },
   },
   {
     re: W('cheetah'),
-    make: () => lib({ species: 'cheetah', name: 'Cheetah', latin: 'Acinonyx jubatus', options: { seed: 2, quality: 'high' }, blurb: 'A lean sprint specialist with a flexible spine rig.' }),
+    make: (prompt, p) => lib({ species: 'cheetah', name: W('cub|baby|juvenile').test(p) ? 'Cheetah cub' : 'Cheetah', latin: 'Acinonyx jubatus', options: { seed: 2, quality: 'high', ...(W('cub|baby|juvenile').test(p) ? { age: 'juvenile' } : {}) }, blurb: 'A lean sprint specialist with a flexible spine rig.' }),
   },
   {
-    re: W('mouse|mice'),
-    make: (prompt, p, hash) => lib({
-      species: 'rat', name: 'Field mouse', latin: 'Apodemus sylvaticus',
-      options: { seed: 3, quality: 'high', age: 'juvenile', variant: W('white|albino').test(p) ? 'albino' : W('brown|agouti').test(p) ? 'agouti' : 'wild', overrides: { size: 0.8 } },
-      blurb: 'A juvenile rat rig scaled down into a twitchy, tiny field mouse.',
-    }),
+    re: W('mouse|mice|vole'),
+    make: (prompt, p) => {
+      if (W('vole').test(p)) return lib({ species: 'rat', name: 'Vole', latin: 'Microtus', options: { seed: 15, quality: 'high', age: 'adult', variant: W('white|albino').test(p) ? 'albino' : 'agouti', overrides: { size: 0.55, tail: 0.65, tailThick: 0.7, ear: 0.8, muzzle: 0.85 } }, blurb: 'A small burrowing rodent built on the rat rig with a short tail and a blunt snout.' });
+      return lib({
+        species: 'rat', name: 'Field mouse', latin: 'Apodemus sylvaticus',
+        options: { seed: 3, quality: 'high', age: 'juvenile', variant: W('white|albino').test(p) ? 'albino' : W('brown|agouti').test(p) ? 'agouti' : 'wild', overrides: { size: 0.8 } },
+        blurb: 'A juvenile rat rig scaled down into a twitchy, tiny field mouse.',
+      });
+    },
   },
   {
     re: W('red\\s*panda'),
     make: () => lib({ species: 'fox', name: 'Red panda', latin: 'Ailurus fulgens', options: { seed: 12, quality: 'high', variant: 'red', overrides: { ruff: 1.35, tailBrush: 1.25, ear: 0.95, coatWarmth: 0.45, muzzle: 0.9, juv: 0, size: 0.82 } }, blurb: 'A russet, thick-furred musteloid built on the fox template with a fuller ruff and brush.' }),
   },
   {
-    re: W('cat|kitten|kitty|feline|tomcat|tabby'),
+    re: W('cat|kitten|kitty|feline|tomcat|tabby|lynx|bobcat|caracal|savannah\\s*cat'),
     make: (prompt, p, hash) => {
+      const wildName = W('lynx').test(p) ? 'Lynx' : W('bobcat').test(p) ? 'Bobcat' : W('caracal').test(p) ? 'Caracal' : null;
+      if (wildName) {
+        const cub = W('kitten|kit|cub|baby|juvenile').test(p);
+        const latin = wildName === 'Lynx' ? 'Lynx lynx' : wildName === 'Bobcat' ? 'Lynx rufus' : 'Caracal caracal';
+        const overrides = { longhair: true };
+        if (wildName === 'Caracal') { overrides.size = 1.22; overrides.tail = 0.85; overrides.coatWarmth = 0.5; overrides.coatLightness = 0.18; }
+        else { overrides.tail = 0.42; overrides.size = wildName === 'Lynx' ? 1.3 : 1.12; overrides.coatLightness = 0.12; }
+        return lib({ species: 'cat', name: cub ? `${wildName} kitten` : wildName, latin, options: { seed: 23, quality: 'high', age: cub ? 'juvenile' : 'adult', variant: wildName === 'Caracal' ? 'grey' : 'mackerel', overrides }, blurb: 'A wild cat built on the domestic cat rig with a thick coat, tufted ears and a shorter tail.' });
+      }
       const kitten = W('kitten|kit|baby|tiny').test(p);
       let variant = null;
-      if (W('grey|gray|silver|blue\\s*(cat|russian)').test(p)) variant = 'grey';
+      if (W('grey|gray|silver|blue\\s*(cat|russian)|blue\\s*point').test(p)) variant = 'grey';
       else if (W('tuxedo|suit').test(p)) variant = 'tuxedo';
       else if (W('calico|tortie|tortoiseshell').test(p)) variant = 'calico';
-      else if (W('ginger|orange|red|marmalade').test(p)) variant = 'ginger';
-      else if (W('black').test(p) && !W('white|socks').test(p)) variant = 'black';
-      else if (W('white').test(p)) variant = 'tuxedo';
-      else if (W('tabby|striped|mackerel').test(p)) variant = 'mackerel';
+      else if (W('ginger|orange|red|marmalade|cream|gold|golden|yellow|sandy').test(p)) variant = 'ginger';
+      else if (W('black|midnight|void').test(p) && !W('white|socks').test(p)) variant = 'black';
+      else if (W('white|snow|ivory').test(p)) variant = 'tuxedo';
+      else if (W('tabby|striped|mackerel|brown').test(p)) variant = 'mackerel';
       else if (W('classic|swirl').test(p)) variant = 'classic';
-      const longhair = W('fluffy|long|longhair|plush|persian|ragdoll|maine').test(p);
+      const longhair = W('fluffy|long|longhair|plush|persian|ragdoll|maine|siberian|norwegian|angora').test(p);
       const overrides = {};
       if (longhair) overrides.longhair = true;
       if (W('blue eyes|blue-eyed').test(p)) overrides.eye = 'blue';
       else if (W('green eyes|green-eyed').test(p)) overrides.eye = 'green';
       else if (W('amber eyes|gold eyes|yellow eyes').test(p)) overrides.eye = 'gold';
+      else if (W('odd eyes|heterochromia').test(p)) overrides.eye = 'odd';
       if (W('socks|mittens|white paws|white boots|tuxedo').test(p)) {
         overrides.white = 0.62; overrides.sockF = 0.075; overrides.sockH = 0.06; overrides.blaze = W('blaze|white face|white nose').test(p) ? 0.6 : 0.25;
       }
@@ -190,191 +311,520 @@ const RULES = [
     },
   },
   {
-    re: W('pike|fish|trout|salmon|goldfish|koi|clownfish|bluegill|carp|bass|minnow|sardine|sharkling'),
-    make: (prompt, p, hash) => {
+    re: W('pike|fish|trout|salmon|goldfish|koi|clownfish|bluegill|carp|bass|minnow|sardine|sharkling|tuna|mackerel|herring|anchovy|cod|catfish|angelfish|guppy|betta|tetra|pufferfish|puffer|sunfish'),
+    make: (prompt, p) => {
       let variant = 'trout', name = 'Trout', latin = 'Oncorhynchus mykiss';
+      let size = null;
       if (W('goldfish|koi').test(p)) { variant = 'goldfish'; name = W('koi').test(p) ? 'Koi carp' : 'Goldfish'; latin = 'Carassius auratus'; }
       else if (W('clownfish').test(p)) { variant = 'clownfish'; name = 'Clownfish'; latin = 'Amphiprion ocellaris'; }
       else if (W('bluegill|sunfish').test(p)) { variant = 'bluegill'; name = 'Bluegill'; latin = 'Lepomis macrochirus'; }
       else if (W('pike').test(p)) { name = 'Northern pike'; latin = 'Esox lucius'; variant = 'trout'; }
       else if (W('salmon').test(p)) { name = 'Salmon'; latin = 'Salmo salar'; variant = 'trout'; }
-      return lib({ species: 'fish', name, latin, options: { seed: 4, quality: 'high', variant }, blurb: 'An SDF-sculpted swimmer with procedural vermiculated scales and a travelling-wave spine.' });
+      else if (W('tuna').test(p)) { name = 'Bluefin tuna'; latin = 'Thunnus thynnus'; variant = 'trout'; size = 1.4; }
+      else if (W('mackerel').test(p)) { name = 'Mackerel'; latin = 'Scomber scombrus'; variant = 'trout'; size = 0.75; }
+      else if (W('sardine|anchovy|herring').test(p)) { name = W('herring').test(p) ? 'Herring' : W('anchovy').test(p) ? 'Anchovy' : 'Sardine'; latin = 'Clupeiformes'; variant = 'trout'; size = 0.55; }
+      else if (W('cod').test(p)) { name = 'Cod'; latin = 'Gadus morhua'; variant = 'trout'; size = 1.2; }
+      else if (W('catfish').test(p)) { name = 'Catfish'; latin = 'Siluriformes'; variant = 'trout'; size = 1.15; }
+      else if (W('carp').test(p)) { name = 'Carp'; latin = 'Cyprinus carpio'; variant = 'trout'; size = 1.2; }
+      else if (W('bass').test(p)) { name = 'Bass'; latin = 'Micropterus'; variant = 'trout'; size = 1.0; }
+      else if (W('minnow').test(p)) { name = 'Minnow'; latin = 'Phoxinus phoxinus'; variant = 'trout'; size = 0.45; }
+      else if (W('betta').test(p)) { name = 'Betta'; latin = 'Betta splendens'; variant = W('blue').test(p) ? 'bluegill' : 'goldfish'; size = 0.55; }
+      else if (W('guppy').test(p)) { name = 'Guppy'; latin = 'Poecilia reticulata'; variant = W('blue').test(p) ? 'bluegill' : 'goldfish'; size = 0.45; }
+      else if (W('tetra').test(p)) { name = 'Neon tetra'; latin = 'Paracheirodon innesi'; variant = 'bluegill'; size = 0.35; }
+      else if (W('angelfish').test(p)) { name = 'Angelfish'; latin = 'Pterophyllum'; variant = 'bluegill'; size = 0.72; }
+      else if (W('pufferfish|puffer').test(p)) { name = 'Pufferfish'; latin = 'Tetraodontidae'; variant = 'bluegill'; size = 0.65; }
+      else if (W('gold|golden|yellow|orange|red').test(p)) { variant = 'goldfish'; name = W('orange|red').test(p) ? 'Goldfish' : 'Golden fish'; latin = 'Carassius auratus'; }
+      else if (W('blue|neon|cyan').test(p)) { variant = 'bluegill'; name = 'Bluegill'; latin = 'Lepomis macrochirus'; }
+      return lib({ species: 'fish', name, latin, options: { seed: 4, quality: 'high', variant, ...(size ? { overrides: { size } } : {}) }, blurb: 'An SDF-sculpted swimmer with procedural vermiculated scales and a travelling-wave spine.' });
     },
   },
   {
-    re: W('shark|great white|hammerhead|blacktip'),
-    make: (prompt, p) => lib({ species: 'shark', name: W('blacktip|reef').test(p) ? 'Blacktip reef shark' : 'Great white shark', latin: 'Carcharodon carcharias', options: { seed: 4, quality: 'high', variant: W('blacktip|reef').test(p) ? 'blacktip' : 'white' }, blurb: 'A cartilaginous predator driven by a undulating spine and its own water surface.' }),
+    re: W('shark|great\\s*white|hammerhead|blacktip|reef\\s*shark'),
+    make: (prompt, p) => lib({ species: 'shark', name: W('hammerhead').test(p) ? 'Hammerhead shark' : W('blacktip|reef').test(p) ? 'Blacktip reef shark' : 'Great white shark', latin: W('hammerhead').test(p) ? 'Sphyrna mokarran' : 'Carcharodon carcharias', options: { seed: 4, quality: 'high', variant: W('blacktip|reef').test(p) ? 'blacktip' : 'white', ...(W('pup|baby|juvenile').test(p) ? { age: 'juvenile' } : {}) }, blurb: 'A cartilaginous predator driven by a undulating spine and its own water surface.' }),
   },
   {
-    re: W('fox|vixen|tod'),
-    make: (prompt, p, hash) => {
+    re: W('dolphin|whale|orca|porpoise|beluga|narwhal|manatee|dugong'),
+    make: (prompt, p) => {
+      const juv = W('calf|baby|pup|juvenile').test(p);
+      const age = juv ? 'juvenile' : 'adult';
+      if (W('orca|killer\\s*whale').test(p)) return lib({ species: 'shark', name: juv ? 'Orca calf' : 'Orca', latin: 'Orcinus orca', options: { seed: 11, quality: 'high', age, variant: 'white', overrides: { size: 1.4 } }, blurb: 'A black-and-white ocean hunter built on the shark rig with a tall dorsal fin and a powerful tail.' });
+      if (W('dolphin').test(p)) return lib({ species: 'shark', name: juv ? 'Dolphin calf' : 'Dolphin', latin: 'Delphinidae', options: { seed: 11, quality: 'high', age, variant: 'white', overrides: { size: 0.58, girthK: 1.05 } }, blurb: 'A sleek ocean swimmer built on the shark rig with a curved back, dorsal fin and beak.' });
+      if (W('porpoise').test(p)) return lib({ species: 'shark', name: juv ? 'Porpoise calf' : 'Porpoise', latin: 'Phocoenidae', options: { seed: 11, quality: 'high', age, variant: 'blacktip', overrides: { size: 0.38 } }, blurb: 'A small, shy ocean swimmer built on the shark rig.' });
+      if (W('beluga|narwhal').test(p)) return lib({ species: 'shark', name: W('narwhal').test(p) ? 'Narwhal' : 'Beluga whale', latin: 'Monodontidae', options: { seed: 11, quality: 'high', age, variant: 'white', overrides: { size: 0.9 } }, blurb: 'A pale Arctic whale built on the shark rig with a rounded head and a strong tail.' });
+      if (W('manatee|dugong').test(p)) return lib({ species: 'shark', name: W('dugong').test(p) ? 'Dugong' : 'Manatee', latin: 'Sirenia', options: { seed: 11, quality: 'high', age, variant: 'blacktip', overrides: { size: 0.68, girthK: 1.25 } }, blurb: 'A slow plant-eating sea mammal built on the shark rig with a rounded body.' });
+      return lib({ species: 'shark', name: juv ? 'Whale calf' : 'Humpback whale', latin: 'Megaptera novaeangliae', options: { seed: 11, quality: 'high', age, variant: 'white', overrides: { size: 2.5, girthK: 1.15 } }, blurb: 'A giant ocean swimmer built on the shark rig with a broad body and a powerful tail.' });
+    },
+  },
+  // ---- foxes and mustelids
+  {
+    re: W('fox|vixen|tod|otter|ferret|weasel|stoat|polecat|marten|mink|fisher|sable|badger|wolverine|meerkat|mongoose'),
+    make: (prompt, p) => {
+      const juv = W('kit|pup|cub|baby|juvenile|young').test(p);
+      const age = juv ? 'juvenile' : undefined;
+      const mk = (name, latin, variant, overrides, blurb) => lib({ species: 'fox', name, latin, options: { seed: 8, quality: 'high', ...(variant ? { variant } : {}), ...(age ? { age } : {}), overrides }, blurb });
+      if (W('otter').test(p)) return mk(W('sea\\s*otter').test(p) ? 'Sea otter' : 'River otter', 'Lontra canadensis', 'urban', { ear: 0.5, muzzle: 0.88, tail: 1.2, tailBrush: 0.5, ruff: 0.5, slim: 0.86, coatWarmth: -0.4, coatLightness: -0.15, bib: 2.1 }, 'A sleek swimmer built on the fox rig with a long body, small ears and a thick rudder tail.');
+      if (W('ferret').test(p)) return mk('Ferret', 'Mustela furo', 'cross', { ear: 0.72, muzzle: 0.85, tail: 1.12, tailBrush: 0.55, ruff: 0.45, slim: 0.82, coatLightness: 0.18, coatWarmth: 0.35, bib: 0.6 }, 'A playful mustelid built on the fox rig with a long body, short legs and a pale mask.');
+      if (W('weasel|stoat|polecat|mink|sable|marten|fisher').test(p)) {
+        let name = 'Weasel', latin = 'Mustela nivalis', size = 0.78, light = 0.08;
+        if (W('stoat').test(p)) { name = 'Stoat'; latin = 'Mustela erminea'; }
+        else if (W('polecat').test(p)) { name = 'Polecat'; latin = 'Mustela putorius'; }
+        else if (W('mink').test(p)) { name = 'Mink'; latin = 'Neogale vison'; size = 0.95; }
+        else if (W('sable').test(p)) { name = 'Sable'; latin = 'Martes zibellina'; size = 0.92; }
+        else if (W('marten').test(p)) { name = 'Pine marten'; latin = 'Martes martes'; size = 0.98; light = 0.0; }
+        else if (W('fisher').test(p)) { name = 'Fisher'; latin = 'Pekania pennanti'; size = 1.12; }
+        return mk(name, latin, W('white|snow|ermine').test(p) ? 'red' : 'urban', { ear: 0.7, muzzle: 0.84, tail: 1.1, tailBrush: 0.58, ruff: 0.45, slim: 0.8, coatLightness: W('white|snow|ermine').test(p) ? 0.45 : light, coatWarmth: 0.2, size }, 'A slender hunter built on the fox rig with a long body, short legs and a soft coat.');
+      }
+      if (W('badger').test(p)) return mk('Badger', 'Meles meles', 'urban', { slim: 1.2, ruff: 1.15, ear: 0.75, tail: 0.55, tailBrush: 0.75, headW: 1.04, bib: 1.8, coatWarmth: -0.5, coatLightness: 0.1, size: 0.98 }, 'A stocky digger built on the fox rig with a broad body, strong claws and a striped face.');
+      if (W('wolverine').test(p)) return mk('Wolverine', 'Gulo gulo', 'urban', { slim: 1.25, ruff: 1.15, ear: 0.7, tail: 0.6, tailBrush: 0.85, headW: 1.08, coatWarmth: -0.35, coatLightness: -0.1, size: 1.12 }, 'A powerful northern hunter built on the fox rig with a heavy build, thick coat and strong jaws.');
+      if (W('meerkat|mongoose').test(p)) {
+        const name = W('mongoose').test(p) ? 'Mongoose' : 'Meerkat';
+        const latin = W('mongoose').test(p) ? 'Herpestidae' : 'Suricata suricatta';
+        return mk(name, latin, 'red', { ear: 0.55, muzzle: 0.9, tail: 1.05, tailBrush: 0.45, ruff: 0.35, slim: 0.85, coatWarmth: 0.2, coatLightness: 0.25, size: 0.68 }, 'A small social forager built on the fox rig with a slim body, small ears and a thin tail.');
+      }
+      if (W('fennec').test(p)) return mk(juv ? 'Fennec kit' : 'Fennec fox', 'Vulpes zerda', 'red', { ear: 1.75, muzzle: 0.9, headW: 1.08, tailBrush: 1.05, coatLightness: 0.22, coatWarmth: 0.4, size: 0.72 }, 'A tiny desert fox built on the red fox rig with huge ears and a pale sandy coat.');
+      if (W('arctic|snow|white|polar|pale').test(p) && W('fox').test(p)) {
+        return mk(juv ? 'Arctic fox kit' : 'Arctic fox', 'Vulpes lagopus', 'silver', { coatLightness: 0.5, coatWarmth: -0.8, ruff: 1.2, tailBrush: 1.2, ear: 0.85, muzzle: 0.92, size: 0.92 }, 'A hardy polar fox built on the red fox rig with a thick white coat, small ears and a bushy tail.');
+      }
       let variant = null;
-      if (W('silver').test(p)) variant = 'silver'; else if (W('cross').test(p)) variant = 'cross'; else if (W('red|orange|rust').test(p)) variant = 'red'; else if (W('urban|dark|black').test(p)) variant = 'urban';
-      return lib({ species: 'fox', name: variant === 'silver' ? 'Silver fox' : variant === 'cross' ? 'Cross fox' : 'Red fox', latin: 'Vulpes vulpes', options: { seed: 6, quality: 'high', ...(variant ? { variant } : {}) }, blurb: 'A light-footed canid with a huge white-tipped brush and a high arcing pounce.' });
+      if (W('silver|grey|gray|chrome|white').test(p)) variant = 'silver';
+      else if (W('cross').test(p)) variant = 'cross';
+      else if (W('urban|dark|black|midnight|charcoal').test(p)) variant = 'urban';
+      else if (W('red|orange|rust|fire|scarlet|crimson').test(p)) variant = 'red';
+      const name = variant === 'silver' ? 'Silver fox' : variant === 'cross' ? 'Cross fox' : juv ? 'Fox kit' : 'Red fox';
+      return lib({ species: 'fox', name, latin: 'Vulpes vulpes', options: { seed: 6, quality: 'high', ...(age ? { age } : {}), ...(variant ? { variant } : {}) }, blurb: 'A light-footed canid with a huge white-tipped brush and a high arcing pounce.' });
     },
   },
   {
-    re: W('dog|puppy|pup|labrador|retriever|shepherd|terrier|corgi|husky|mutt|hound(?!\\s*shark)'),
-    make: (prompt, p, hash) => {
-      let variant = null, name = 'Dog';
+    re: W('dog|puppy|pup|labrador|retriever|shepherd|terrier|corgi|husky|mutt|hound(?!\\s*shark)|poodle|bulldog|beagle|dachshund|boxer|dalmatian|pug|schnauzer|chihuahua|rottweiler|doberman|collie|akita|shiba|samoyed|newfoundland|bernese|great\\s*dane|mastiff'),
+    make: (prompt, p) => {
+      let variant = null, name = 'Dog', size = null;
       if (W('shepherd|alsatian|german|police').test(p)) { variant = 'shepherd'; name = 'German shepherd'; }
+      else if (W('husky').test(p)) { variant = 'shepherd'; name = 'Siberian husky'; }
+      else if (W('akita').test(p)) { variant = 'shepherd'; name = 'Akita'; size = 1.05; }
+      else if (W('shiba').test(p)) { variant = 'terrier'; name = 'Shiba inu'; size = 0.62; }
+      else if (W('samoyed').test(p)) { variant = 'retriever'; name = 'Samoyed'; size = 0.95; }
+      else if (W('collie').test(p)) { variant = 'shepherd'; name = 'Collie'; }
+      else if (W('newfoundland').test(p)) { variant = 'retriever'; name = 'Newfoundland'; size = 1.25; }
+      else if (W('bernese').test(p)) { variant = 'retriever'; name = 'Bernese mountain dog'; size = 1.15; }
+      else if (W('rottweiler').test(p)) { variant = 'shepherd'; name = 'Rottweiler'; size = 1.05; }
+      else if (W('doberman').test(p)) { variant = 'shepherd'; name = 'Doberman'; size = 1.0; }
+      else if (W('great\\s*dane|mastiff').test(p)) { variant = 'shepherd'; name = W('mastiff').test(p) ? 'Mastiff' : 'Great Dane'; size = 1.3; }
       else if (W('retriever|labrador|golden').test(p)) { variant = 'retriever'; name = W('labrador').test(p) ? 'Labrador' : 'Golden retriever'; }
+      else if (W('beagle').test(p)) { variant = 'terrier'; name = 'Beagle'; size = 0.78; }
+      else if (W('dalmatian').test(p)) { variant = 'retriever'; name = 'Dalmatian'; }
+      else if (W('poodle').test(p)) { variant = 'retriever'; name = 'Poodle'; size = 0.82; }
+      else if (W('bulldog').test(p)) { variant = 'terrier'; name = 'Bulldog'; size = 0.75; }
+      else if (W('boxer').test(p)) { variant = 'shepherd'; name = 'Boxer'; size = 0.95; }
+      else if (W('pug').test(p)) { variant = 'terrier'; name = 'Pug'; size = 0.48; }
+      else if (W('chihuahua').test(p)) { variant = 'terrier'; name = 'Chihuahua'; size = 0.3; }
+      else if (W('schnauzer').test(p)) { variant = 'terrier'; name = 'Schnauzer'; size = 0.7; }
+      else if (W('corgi').test(p)) { variant = 'terrier'; name = 'Corgi'; size = 0.55; }
+      else if (W('dachshund').test(p)) { variant = 'terrier'; name = 'Dachshund'; size = 0.48; }
       else if (W('terrier|jack|bull').test(p)) { variant = 'terrier'; name = 'Terrier'; }
       const juv = W('puppy|pup|baby').test(p);
       if (juv) name = name === 'Dog' ? 'Puppy' : `${name} puppy`;
-      return lib({ species: 'dog', name, latin: 'Canis lupus familiaris', options: { seed: 4, quality: 'high', ...(variant ? { variant } : {}), ...(juv ? { age: 'juvenile' } : {}) }, blurb: 'A friendly procedural dog with wagging tail, greetings and four gaits.' });
+      return lib({ species: 'dog', name, latin: 'Canis lupus familiaris', options: { seed: 4, quality: 'high', ...(variant ? { variant } : {}), ...(juv ? { age: 'juvenile' } : {}), ...(size ? { overrides: { size } } : {}) }, blurb: 'A friendly procedural dog with wagging tail, greetings and four gaits.' });
     },
   },
   {
-    re: W('wolf|wolves|dire\\s*wolf'),
+    re: W('wolf|wolves|dire\\s*wolf|coyote|jackal|dingo|hyena'),
     make: (prompt, p) => {
+      const juv = W('pup|cub|baby|juvenile').test(p);
+      const age = juv ? 'juvenile' : 'adult';
+      if (W('coyote').test(p)) return lib({ species: 'wolf', name: 'Coyote', latin: 'Canis latrans', options: { seed: 5, quality: 'high', age, variant: 'tawny', overrides: { size: 0.78, legs: 1.05, muzzle: 0.9, ear: 1.15 } }, blurb: 'A slender wild canid built on the wolf rig with a narrow muzzle and big ears.' });
+      if (W('jackal').test(p)) return lib({ species: 'wolf', name: 'Jackal', latin: 'Canis aureus', options: { seed: 6, quality: 'high', age, variant: 'tawny', overrides: { size: 0.82, ear: 1.15, muzzle: 0.92, legs: 1.05 } }, blurb: 'A small clever canid built on the wolf rig with big ears and a lean body.' });
+      if (W('dingo').test(p)) return lib({ species: 'wolf', name: 'Dingo', latin: 'Canis dingo', options: { seed: 7, quality: 'high', age, variant: 'tawny', overrides: { size: 0.92 } }, blurb: 'A sandy wild dog built on the wolf rig with a lean body and pricked ears.' });
+      if (W('hyena').test(p)) return lib({ species: 'wolf', name: 'Spotted hyena', latin: 'Crocuta crocuta', options: { seed: 9, quality: 'high', age, variant: 'tawny', overrides: { size: 0.95, legs: 0.85, muzzle: 1.05, ear: 0.85 } }, blurb: 'A powerful scavenger built on the wolf rig with a heavy neck and a sloping back.' });
       let variant = null;
-      if (W('black').test(p)) variant = 'black'; else if (W('white|pale|arctic|snow').test(p)) variant = 'pale'; else if (W('brown|tawny|timber').test(p)) variant = 'tawny';
-      return lib({ species: 'wolf', name: 'Wolf', latin: 'Canis lupus', options: { seed: 3, quality: 'high', ...(variant ? { variant } : {}) }, blurb: 'A pack-hunter rig with four gaits and layered winter coat.' });
+      if (W('black|dark|obsidian|midnight').test(p)) variant = 'black';
+      else if (W('white|pale|arctic|snow|snowy|ivory').test(p)) variant = 'pale';
+      else if (W('brown|tawny|timber|red|sandy|fawn').test(p)) variant = 'tawny';
+      else if (W('grey|gray|silver').test(p)) variant = 'grey';
+      const dire = W('dire\\s*wolf').test(p);
+      const pale = W('white|pale|arctic|snow|snowy').test(p);
+      const name = dire ? 'Dire wolf' : pale ? 'Arctic wolf' : W('black').test(p) ? 'Black wolf' : 'Wolf';
+      return lib({ species: 'wolf', name: juv ? `${name} pup` : name, latin: dire ? 'Aenocyon dirus' : 'Canis lupus', options: { seed: 3, quality: 'high', age, ...(variant ? { variant } : {}), ...(dire ? { overrides: { size: 1.3 } } : {}) }, blurb: 'A pack-hunter rig with four gaits and layered winter coat.' });
     },
   },
   {
-    re: W('bear|grizzly|polar\\s*bear|brown\\s*bear|black\\s*bear|panda(?!\\s*red)'),
+    re: W('bear|grizzly|polar\\s*bear|brown\\s*bear|black\\s*bear|panda(?!\\s*red)|sun\\s*bear|sloth\\s*bear|spectacled\\s*bear|moon\\s*bear'),
     make: (prompt, p) => {
+      const cub = W('cub|baby|juvenile').test(p);
+      const age = cub ? 'juvenile' : 'adult';
+      if (W('panda').test(p)) return lib({ species: 'bear', name: cub ? 'Panda cub' : 'Giant panda', latin: 'Ailuropoda melanoleuca', options: { seed: 9, quality: 'high', variant: 'black', age, overrides: { size: 0.85 } }, blurb: 'A bamboo-loving bear built on the black bear rig with a round face and a stocky body.' });
+      if (W('sun\\s*bear|moon\\s*bear').test(p)) return lib({ species: 'bear', name: cub ? 'Sun bear cub' : 'Sun bear', latin: 'Helarctos malayanus', options: { seed: 10, quality: 'high', variant: 'black', age, overrides: { size: 0.72 } }, blurb: 'The smallest bear, built on the black bear rig with a compact body and a short dark coat.' });
+      if (W('sloth\\s*bear').test(p)) return lib({ species: 'bear', name: 'Sloth bear', latin: 'Melursus ursinus', options: { seed: 11, quality: 'high', variant: 'black', age, overrides: { size: 0.85 } }, blurb: 'A shaggy insect-eating bear built on the black bear rig with a long snout and a rough coat.' });
+      if (W('spectacled\\s*bear').test(p)) return lib({ species: 'bear', name: 'Spectacled bear', latin: 'Tremarctos ornatus', options: { seed: 12, quality: 'high', variant: 'black', age, overrides: { size: 0.9 } }, blurb: 'A South American bear built on the black bear rig with a dark coat and a stocky build.' });
       let variant = 'eurasian', name = 'Brown bear';
-      if (W('polar').test(p)) { variant = 'coastal'; name = 'Polar bear'; }
-      else if (W('grizzly').test(p)) { variant = 'grizzly'; name = 'Grizzly bear'; }
-      else if (W('black').test(p)) { variant = 'black'; name = 'Black bear'; }
-      else if (W('brown|eurasian|forest').test(p)) { variant = 'eurasian'; name = 'Brown bear'; }
-      return lib({ species: 'bear', name, latin: 'Ursus arctos', options: { seed: 3, quality: 'high', variant, ...(W('cub|baby').test(p) ? { age: 'juvenile' } : {}) }, blurb: 'A heavy plantigrade with a rolling amble and a rearing display.' });
+      if (W('polar|white|snow|snowy|arctic|ice|icy').test(p)) { variant = 'coastal'; name = 'Polar bear'; }
+      else if (W('grizzly|golden').test(p)) { variant = 'grizzly'; name = 'Grizzly bear'; }
+      else if (W('black|dark|midnight').test(p)) { variant = 'black'; name = 'Black bear'; }
+      else if (W('brown|eurasian|forest|kodiak|coastal').test(p)) { variant = 'eurasian'; name = 'Brown bear'; }
+      return lib({ species: 'bear', name: cub ? `${name} cub` : name, latin: 'Ursus arctos', options: { seed: 3, quality: 'high', variant, age }, blurb: 'A heavy plantigrade with a rolling amble and a rearing display.' });
     },
   },
   {
-    re: W('deer|stag|doe|buck|reindeer|elk|fawn'),
+    re: W('deer|stag|doe|buck|reindeer|elk|fawn|moose|caribou|antelope|gazelle|impala|oryx|kudu|wildebeest|gnu'),
     make: (prompt, p) => {
-      const winter = W('winter|snow|christmas|reindeer').test(p);
-      const stag = W('stag|buck|antler|reindeer|elk|male').test(p);
-      return lib({ species: 'deer', name: W('reindeer').test(p) ? 'Reindeer' : stag ? 'Stag' : 'Deer', latin: 'Cervus elaphus', options: { seed: 3, quality: 'high', variant: winter ? 'winter' : 'summer', sex: stag ? 'male' : 'female', ...(W('fawn|baby|cub').test(p) ? { age: 'juvenile' } : {}) }, blurb: 'A delicate hoofed browser with branching antlers and a springy bound.' });
-    },
-  },
-  {
-    re: W('horse|pony|foal|mare|stallion|mustang|clydesdale'),
-    make: (prompt, p) => {
-      let variant = null;
-      for (const v of ['palomino', 'chesnut', 'chestnut', 'black', 'grey|gray', 'bay', 'dun', 'buckskin', 'white']) {
-        const key = v.split('|')[0];
-        if (W(v).test(p)) { variant = key === 'chestnut' ? 'chestnut' : key === 'grey' ? 'grey' : key === 'gray' ? 'grey' : key; break; }
+      const juv = W('fawn|baby|cub|juvenile|calf').test(p);
+      const age = juv ? 'juvenile' : 'adult';
+      if (W('moose').test(p)) return lib({ species: 'deer', name: juv ? 'Moose calf' : 'Moose', latin: 'Alces alces', options: { seed: 12, quality: 'high', variant: 'winter', sex: 'male', age, overrides: { size: 1.4 } }, blurb: 'A giant antlered browser built on the deer rig with long legs and a heavy build.' });
+      if (W('caribou').test(p)) return lib({ species: 'deer', name: 'Caribou', latin: 'Rangifer tarandus', options: { seed: 13, quality: 'high', variant: 'winter', sex: 'male', age, overrides: { size: 1.1 } }, blurb: 'A northern antlered browser built on the deer rig with a thick winter coat and broad hooves.' });
+      if (W('antelope|gazelle|impala|oryx|kudu|wildebeest|gnu').test(p)) {
+        let name = 'Antelope', latin = 'Antilopinae', size = 0.92;
+        if (W('gazelle').test(p)) { name = 'Gazelle'; latin = 'Eudorcas'; size = 0.78; }
+        else if (W('impala').test(p)) { name = 'Impala'; latin = 'Aepyceros melampus'; size = 0.84; }
+        else if (W('oryx').test(p)) { name = 'Oryx'; latin = 'Oryx'; size = 1.02; }
+        else if (W('kudu').test(p)) { name = 'Kudu'; latin = 'Tragelaphus'; size = 1.02; }
+        else if (W('wildebeest|gnu').test(p)) { name = 'Wildebeest'; latin = 'Connochaetes'; size = 1.08; }
+        return lib({ species: 'deer', name, latin, options: { seed: 14, quality: 'high', variant: 'summer', sex: 'male', age, overrides: { size } }, blurb: 'A horned grazer built on the deer rig with a slim body, long legs and a short coat.' });
       }
-      const juv = W('foal|baby').test(p);
-      return lib({ species: 'horse', name: W('pony').test(p) ? 'Pony' : juv ? 'Foal' : W('stallion|mustang').test(p) ? 'Stallion' : 'Horse', latin: 'Equus caballus', options: { seed: 7, quality: 'high', ...(variant ? { variant } : {}), ...(juv ? { age: 'juvenile' } : {}) }, blurb: 'A long-legged runner with four gaits, a flowing mane and steerable tack attachments.' });
+      const winter = W('winter|snow|snowy|christmas|reindeer|arctic|white').test(p);
+      const stag = W('stag|buck|antler|reindeer|elk|male|moose|caribou').test(p);
+      const name = W('reindeer').test(p) ? 'Reindeer' : W('elk').test(p) ? 'Elk' : juv ? 'Fawn' : stag ? 'Stag' : 'Deer';
+      return lib({ species: 'deer', name, latin: W('elk').test(p) ? 'Cervus canadensis' : 'Cervus elaphus', options: { seed: 3, quality: 'high', variant: winter ? 'winter' : 'summer', sex: stag ? 'male' : 'female', age }, blurb: 'A delicate hoofed browser with branching antlers and a springy bound.' });
     },
   },
   {
-    re: W('cow|cattle|bull|ox|highland|calf|heifer'),
+    re: W('horse|pony|foal|mare|stallion|mustang|clydesdale|donkey|mule|unicorn'),
     make: (prompt, p) => {
+      const juv = W('foal|baby|juvenile').test(p);
+      if (W('unicorn').test(p)) {
+        const variant = W('black|dark|obsidian').test(p) ? 'black' : W('white|snow|ivory|pale|silver').test(p) ? 'grey' : 'palomino';
+        return lib({ species: 'horse', name: juv ? 'Unicorn foal' : 'Unicorn', latin: 'Equus unicornis', options: { seed: 17, quality: 'high', variant, age: juv ? 'juvenile' : 'adult' }, blurb: 'A legendary horse built on the horse rig with a long flowing mane, a full tail and a pale golden coat.' });
+      }
+      if (W('donkey').test(p)) return lib({ species: 'horse', name: juv ? 'Donkey foal' : 'Donkey', latin: 'Equus asinus', options: { seed: 18, quality: 'high', variant: W('white|grey|gray').test(p) ? 'grey' : 'dun', age: juv ? 'juvenile' : 'adult', overrides: { size: 0.78, crest: 0.15, maneLen: 0.07 } }, blurb: 'A sturdy long-eared equine built on the horse rig with a short upright mane and a grey-brown coat.' });
+      if (W('mule').test(p)) return lib({ species: 'horse', name: 'Mule', latin: 'Equus mulus', options: { seed: 19, quality: 'high', variant: 'bay', overrides: { size: 0.9, crest: 0.2, maneLen: 0.08 } }, blurb: 'A sure-footed hybrid equine built on the horse rig with a short mane and a bay coat.' });
+      let variant = null;
+      if (W('palomino|golden|gold|cream').test(p)) variant = 'palomino';
+      else if (W('chestnut|chesnut|roan|red|auburn').test(p)) variant = 'chestnut';
+      else if (W('buckskin').test(p)) variant = 'buckskin';
+      else if (W('dun').test(p)) variant = 'dun';
+      else if (W('dark\\s*bay|dark\\s*brown|dark').test(p)) variant = 'darkbay';
+      else if (W('bay|brown').test(p)) variant = 'bay';
+      else if (W('black|obsidian|ebony').test(p)) variant = 'black';
+      else if (W('grey|gray|silver|white|snow|dapple').test(p)) variant = 'grey';
+      const name = juv ? 'Foal' : W('pony').test(p) ? 'Pony' : W('stallion|mustang').test(p) ? 'Stallion' : 'Horse';
+      return lib({ species: 'horse', name, latin: 'Equus caballus', options: { seed: 7, quality: 'high', ...(variant ? { variant } : {}), ...(juv ? { age: 'juvenile' } : {}), ...(W('pony').test(p) ? { overrides: { size: 0.65 } } : {}) }, blurb: 'A long-legged runner with four gaits, a flowing mane and steerable tack attachments.' });
+    },
+  },
+  {
+    re: W('cow|cattle|bull|ox|highland|calf|heifer|yak|buffalo|bison|musk\\s*ox|zebu|longhorn'),
+    make: (prompt, p) => {
+      const juv = W('calf|baby|juvenile').test(p);
+      const age = juv ? 'juvenile' : 'adult';
+      if (W('yak').test(p)) return lib({ species: 'cow', name: 'Yak', latin: 'Bos grunniens', options: { seed: 11, quality: 'high', variant: 'highland', age, overrides: { size: 1.12 } }, blurb: 'A shaggy high-altitude ox built on the highland cow rig with a long coat and sweeping horns.' });
+      if (W('bison|buffalo').test(p)) {
+        const water = W('water\\s*buffalo|water').test(p);
+        return lib({ species: 'cow', name: water ? 'Water buffalo' : 'American bison', latin: water ? 'Bubalus bubalis' : 'Bison bison', options: { seed: 12, quality: 'high', variant: water ? 'angus' : 'highland', age, overrides: { size: 1.18 } }, blurb: 'A massive herd grazer built on the cow rig with a heavy hump, thick coat and broad horns.' });
+      }
+      if (W('musk\\s*ox').test(p)) return lib({ species: 'cow', name: 'Musk ox', latin: 'Ovibos moschatus', options: { seed: 13, quality: 'high', variant: 'highland', age, overrides: { size: 1.05 } }, blurb: 'An Arctic grazer built on the highland cow rig with a shaggy skirt of hair and a stocky frame.' });
+      if (W('zebu|longhorn').test(p)) {
+        const zebu = W('zebu').test(p);
+        return lib({ species: 'cow', name: zebu ? 'Zebu' : 'Texas longhorn', latin: zebu ? 'Bos indicus' : 'Bos taurus', options: { seed: 14, quality: 'high', variant: zebu ? 'jersey' : 'hereford', sex: 'male', age, overrides: { size: 1.0 } }, blurb: 'A hardy grazing cow built on the cattle rig with a lean frame and a prominent shoulder hump.' });
+      }
       let variant = 'holstein', name = 'Cow';
-      if (W('highland|fluffy|shaggy|scottish').test(p)) { variant = 'highland'; name = 'Highland cow'; }
-      else if (W('hereford|brown').test(p)) { variant = 'hereford'; name = 'Hereford cow'; }
-      else if (W('angus|black').test(p)) { variant = 'angus'; name = 'Angus cow'; }
-      else if (W('jersey|tan|fawn').test(p)) { variant = 'jersey'; name = 'Jersey cow'; }
-      if (W('bull').test(p)) name = name.replace('cow', 'bull');
-      if (W('calf|baby').test(p)) { name = 'Calf'; }
-      return lib({ species: 'cow', name, latin: 'Bos taurus', options: { seed: 5, quality: 'high', variant, sex: W('bull|ox').test(p) ? 'male' : 'female', ...(W('calf|baby').test(p) ? { age: 'juvenile' } : {}) }, blurb: 'A heavy, patient grazer with a swishing tail and glossy muzzle.' });
+      if (W('highland|fluffy|shaggy|scottish|hairy').test(p)) { variant = 'highland'; name = 'Highland cow'; }
+      else if (W('hereford|brown|red|tan').test(p)) { variant = 'hereford'; name = 'Hereford cow'; }
+      else if (W('angus|black|dark').test(p)) { variant = 'angus'; name = 'Angus cow'; }
+      else if (W('jersey|fawn|cream').test(p)) { variant = 'jersey'; name = 'Jersey cow'; }
+      else if (W('holstein|white|black\\s*and\\s*white|spotted').test(p)) { variant = 'holstein'; name = 'Holstein cow'; }
+      if (W('bull').test(p)) name = name === 'Cow' ? 'Bull' : name.replace(/cow$/, 'bull');
+      if (juv) name = 'Calf';
+      return lib({ species: 'cow', name, latin: 'Bos taurus', options: { seed: 5, quality: 'high', variant, sex: W('bull|ox').test(p) ? 'male' : 'female', age }, blurb: 'A heavy, patient grazer with a swishing tail and glossy muzzle.' });
     },
   },
   {
-    re: W('sheep|ram|ewe|lamb|merino|suffolk'),
+    re: W('sheep|ram|ewe|lamb|merino|suffolk|alpaca|llama'),
     make: (prompt, p) => {
+      const juv = W('lamb|baby|cria|juvenile').test(p);
+      const age = juv ? 'juvenile' : 'adult';
+      if (W('alpaca|llama').test(p)) {
+        const llama = W('llama').test(p);
+        return lib({ species: 'sheep', name: llama ? 'Llama' : 'Alpaca', latin: llama ? 'Lama glama' : 'Vicugna pacos', options: { seed: 13, quality: 'high', variant: llama ? 'shorn' : 'merino', age, overrides: { size: llama ? 1.22 : 1.02 } }, blurb: 'A woolly South American camelid built on the sheep rig with a long neck, soft fleece and a gentle nature.' });
+      }
       let variant = null, name = 'Sheep';
       if (W('suffolk').test(p)) { variant = 'suffolk'; name = 'Suffolk sheep'; }
       else if (W('merino').test(p)) { variant = 'merino'; name = 'Merino sheep'; }
-      else if (W('black').test(p)) { variant = 'black'; name = 'Black sheep'; }
-      else if (W('shorn|sheared').test(p)) { variant = 'shorn'; name = 'Shorn sheep'; }
-      if (W('lamb|baby').test(p)) name = 'Lamb';
-      return lib({ species: 'sheep', name, latin: 'Ovis aries', options: { seed: 4, quality: 'high', ...(variant ? { variant } : {}), ...(W('lamb|baby').test(p) ? { age: 'juvenile' } : {}) }, blurb: 'A woolly flock animal with thick fleece shells and a bouncy pronk.' });
+      else if (W('black|dark').test(p)) { variant = 'black'; name = 'Black sheep'; }
+      else if (W('shorn|sheared|short').test(p)) { variant = 'shorn'; name = 'Shorn sheep'; }
+      else if (W('white|cream|snow').test(p)) { variant = 'whiteface'; name = 'White sheep'; }
+      else if (W('brown|tan').test(p)) { variant = 'suffolk'; name = 'Brown sheep'; }
+      if (juv) name = 'Lamb';
+      return lib({ species: 'sheep', name, latin: 'Ovis aries', options: { seed: 4, quality: 'high', ...(variant ? { variant } : {}), age }, blurb: 'A woolly flock animal with thick fleece shells and a bouncy pronk.' });
     },
   },
   {
-    re: W('goat|kid|billy|nanny|ibex'),
+    re: W('goat|kid|billy|nanny|ibex|markhor'),
     make: (prompt, p) => {
       let variant = null, name = 'Goat';
-      if (W('nubian').test(p)) { variant = 'nubian'; name = 'Nubian goat'; } else if (W('boer').test(p)) { variant = 'boer'; name = 'Boer goat'; } else if (W('saanen|white').test(p)) { variant = 'saanen'; name = 'Saanen goat'; } else if (W('alpine').test(p)) { variant = 'alpine'; name = 'Alpine goat'; } else if (W('pied').test(p)) { variant = 'pied'; name = 'Pied goat'; }
-      return lib({ species: 'goat', name, latin: 'Capra hircus', options: { seed: 3, quality: 'high', ...(variant ? { variant } : {}), ...(W('kid|baby').test(p) ? { age: 'juvenile' } : {}) }, blurb: 'A nimble climber with a beard, backswept horns and a mischievous browse.' });
+      if (W('ibex').test(p)) { name = 'Ibex'; variant = 'alpine'; }
+      else if (W('markhor').test(p)) { name = 'Markhor'; variant = 'alpine'; }
+      else if (W('nubian').test(p)) { variant = 'nubian'; name = 'Nubian goat'; }
+      else if (W('boer').test(p)) { variant = 'boer'; name = 'Boer goat'; }
+      else if (W('saanen|white|snow').test(p)) { variant = 'saanen'; name = 'Saanen goat'; }
+      else if (W('alpine|brown').test(p)) { variant = 'alpine'; name = 'Alpine goat'; }
+      else if (W('pied|spotted').test(p)) { variant = 'pied'; name = 'Pied goat'; }
+      else if (W('black|dark').test(p)) { variant = 'boer'; name = 'Black goat'; }
+      const juv = W('kid|baby|juvenile').test(p);
+      return lib({ species: 'goat', name: juv ? 'Kid' : name, latin: W('ibex').test(p) ? 'Capra ibex' : 'Capra hircus', options: { seed: 3, quality: 'high', ...(variant ? { variant } : {}), ...(juv ? { age: 'juvenile' } : {}), ...(W('ibex|markhor').test(p) ? { overrides: { size: 1.1 } } : {}) }, blurb: 'A nimble climber with a beard, backswept horns and a mischievous browse.' });
     },
   },
   {
-    re: W('boar|warthog|wild\\s*pig|razorback'),
-    make: (prompt, p) => lib({ species: 'boar', name: 'Wild boar', latin: 'Sus scrofa', options: { seed: 3, quality: 'high', age: W('piglet|baby').test(p) ? 'juvenile' : 'adult' }, blurb: 'A bristly, tusked forager with a snout built for rooting.' }),
+    re: W('boar|warthog|wild\\s*pig|razorback|peccary'),
+    make: (prompt, p) => {
+      const warthog = W('warthog').test(p);
+      return lib({ species: 'boar', name: warthog ? 'Warthog' : 'Wild boar', latin: warthog ? 'Phacochoerus africanus' : 'Sus scrofa', options: { seed: 3, quality: 'high', age: W('piglet|baby').test(p) ? 'juvenile' : 'adult' }, blurb: 'A bristly, tusked forager with a snout built for rooting.' });
+    },
   },
   {
     re: W('pig|piglet|hog|swine|porker'),
     make: (prompt, p) => {
+      if (W('guinea\\s*pig|cavy').test(p)) return lib({ species: 'rat', name: 'Guinea pig', latin: 'Cavia porcellus', options: { seed: 10, quality: 'high', variant: W('white|albino|snow').test(p) ? 'albino' : 'agouti', overrides: { tail: 0.04, tailThick: 0.15, ear: 0.7, muzzle: 0.85, coatWarmth: 0.5, size: 1.35 } }, blurb: 'A plump tailless rodent built on the rat rig with a round body, small ears and a soft coat.' });
       let variant = null, name = 'Pig';
-      if (W('berkshire').test(p)) { variant = 'berkshire'; name = 'Berkshire pig'; } else if (W('spotted|spotty').test(p)) { variant = 'spotted'; name = 'Spotted pig'; } else if (W('duroc|red').test(p)) { variant = 'duroc'; name = 'Duroc pig'; } else if (W('hampshire').test(p)) { variant = 'hampshire'; name = 'Hampshire pig'; } else if (W('landrace|pink|white').test(p)) { variant = 'landrace'; name = 'Landrace pig'; }
-      if (W('piglet|baby|tiny').test(p)) name = 'Piglet';
-      return lib({ species: 'pig', name, latin: 'Sus domesticus', options: { seed: 3, quality: 'high', ...(variant ? { variant } : {}), ...(W('piglet|baby|tiny').test(p) ? { age: 'juvenile' } : {}) }, blurb: 'A round, curious piglet-rig with a snuffling snout and a curly tail.' });
+      if (W('berkshire').test(p)) { variant = 'berkshire'; name = 'Berkshire pig'; } else if (W('spotted|spotty').test(p)) { variant = 'spotted'; name = 'Spotted pig'; } else if (W('duroc|red').test(p)) { variant = 'duroc'; name = 'Duroc pig'; } else if (W('hampshire').test(p)) { variant = 'hampshire'; name = 'Hampshire pig'; } else if (W('landrace|pink|white').test(p)) { variant = 'landrace'; name = 'Landrace pig'; } else if (W('large\\s*white|yorkshire').test(p)) { variant = 'largewhite'; name = 'Large white pig'; } else if (W('black').test(p)) { variant = 'berkshire'; name = 'Black pig'; }
+      const juv = W('piglet|baby|tiny|juvenile').test(p);
+      return lib({ species: 'pig', name: juv ? 'Piglet' : name, latin: 'Sus domesticus', options: { seed: 3, quality: 'high', ...(variant ? { variant } : {}), ...(juv ? { age: 'juvenile' } : {}) }, blurb: 'A round, curious piglet-rig with a snuffling snout and a curly tail.' });
     },
   },
   {
-    re: W('rabbit|bunny|hare|lop'),
+    re: W('rabbit|bunny|hare|lop|pika'),
     make: (prompt, p) => {
+      if (W('pika').test(p)) return lib({ species: 'rabbit', name: 'Pika', latin: 'Ochotona princeps', options: { seed: 9, quality: 'high', variant: 'wild', overrides: { size: 0.72, earLen: 0.55, tail: 0.2 } }, blurb: 'A small mountain hopper built on the rabbit rig with tiny ears and no visible tail.' });
       let variant = null, name = 'Rabbit';
       if (W('lop|lop-eared').test(p)) { variant = 'lop'; name = 'Lop-eared rabbit'; }
       else if (W('dutch').test(p)) { variant = 'dutch'; name = 'Dutch rabbit'; }
-      else if (W('white').test(p)) { variant = 'white'; name = 'White rabbit'; }
-      else if (W('black').test(p)) { variant = 'black'; name = 'Black rabbit'; }
-      else if (W('fawn|tan').test(p)) { variant = 'fawn'; name = 'Fawn rabbit'; }
-      else if (W('brown|agouti').test(p)) { variant = 'agouti-domestic'; name = 'Agouti rabbit'; }
-      else if (W('wild|hare').test(p)) { variant = 'wild'; name = 'Hare'; }
-      return lib({ species: 'rabbit', name, latin: 'Oryctolagus cuniculus', options: { seed: 3, quality: 'high', ...(variant ? { variant } : {}) }, blurb: 'A hopper rig with powerful hind legs, binkies and a twitching nose.' });
+      else if (W('spotted|patched').test(p)) { variant = 'dutch'; name = 'Spotted rabbit'; }
+      else if (W('white|snow|albino').test(p)) { variant = 'white'; name = 'White rabbit'; }
+      else if (W('black|dark').test(p)) { variant = 'black'; name = 'Black rabbit'; }
+      else if (W('fawn|tan|ginger|orange').test(p)) { variant = 'fawn'; name = 'Fawn rabbit'; }
+      else if (W('grey|gray|brown|agouti|wild').test(p)) { variant = 'agouti-domestic'; name = 'Agouti rabbit'; }
+      else if (W('hare').test(p)) { variant = 'wild'; name = 'Hare'; }
+      else if (W('domestic|pet').test(p)) { variant = 'domestic'; name = 'Domestic rabbit'; }
+      const juv = W('kit|baby|juvenile').test(p);
+      return lib({ species: 'rabbit', name: name === 'Rabbit' ? 'Bunny' : name, latin: 'Oryctolagus cuniculus', options: { seed: 3, quality: 'high', ...(variant ? { variant } : {}), ...(juv ? { age: 'juvenile' } : {}) }, blurb: 'A hopper rig with powerful hind legs, binkies and a twitching nose.' });
     },
   },
   {
-    re: W('frog|toad|bullfrog|tree\\s*frog'),
-    make: (prompt, p) => lib({ species: 'frog', name: W('toad').test(p) ? 'Toad' : W('bullfrog').test(p) ? 'Bullfrog' : 'Frog', latin: 'Lithobates catesbeianus', options: { seed: 3, quality: 'high', variant: W('pale|white').test(p) ? 'bullfrog-pale' : W('bullfrog|large').test(p) ? 'bullfrog' : 'common-frog' }, blurb: 'A moist-skinned amphibian with a spring-loaded hop and inflatable vocal sac.' }),
+    re: W('frog|toad|bullfrog|tree\\s*frog|newt|salamander|axolotl'),
+    make: (prompt, p) => {
+      const juv = W('tadpole|baby|juvenile|young').test(p);
+      const age = juv ? 'juvenile' : 'adult';
+      if (W('axolotl').test(p)) return lib({ species: 'frog', name: 'Axolotl', latin: 'Ambystoma mexicanum', options: { seed: 6, quality: 'high', variant: 'common-frog', age, overrides: { size: 0.78, coatGreen: 0.25, coatLightness: 0.25, coatWarmth: 0.2, mottle: 0.25 } }, blurb: 'An aquatic amphibian built on the frog rig with a pale soft-skinned body, small limbs and a long tail-like stance.' });
+      if (W('newt|salamander').test(p)) {
+        const newt = W('newt').test(p);
+        return lib({ species: 'frog', name: newt ? 'Newt' : 'Salamander', latin: newt ? 'Pleurodelinae' : 'Caudata', options: { seed: 7, quality: 'high', variant: 'common-frog', age, overrides: { size: 0.72, coatWarmth: 0.45, coatLightness: -0.08, plump: 0.9, mottle: 0.6 } }, blurb: 'A slim amphibian built on the frog rig with a long body, short legs and soft skin.' });
+      }
+      if (W('tree\\s*frog').test(p)) return lib({ species: 'frog', name: 'Tree frog', latin: 'Hylidae', options: { seed: 8, quality: 'high', variant: 'common-frog', age, overrides: { size: 0.68, coatGreen: 1.0, coatLightness: 0.12, plump: 0.9 } }, blurb: 'A small climbing frog with a bright green back and a springy hop.' });
+      return lib({ species: 'frog', name: W('toad').test(p) ? 'Toad' : W('bullfrog').test(p) ? 'Bullfrog' : 'Frog', latin: 'Lithobates catesbeianus', options: { seed: 3, quality: 'high', age, variant: W('pale|white|albino').test(p) ? 'bullfrog-pale' : W('bullfrog|large').test(p) ? 'bullfrog' : 'common-frog' }, blurb: 'A moist-skinned amphibian with a spring-loaded hop and inflatable vocal sac.' });
+    },
   },
   {
-    re: W('chicken|rooster|hen|chick|chook|pullet|cockerel'),
+    re: W('chicken|rooster|hen|chick|chook|pullet|cockerel|duck|duckling|goose|gosling|swan|turkey|quail|peacock|peahen|flamingo|heron|crane|stork|seagull|gull|albatross|pelican|puffin|penguin|pheasant|partridge|guinea\\s*fowl'),
     make: (prompt, p) => {
+      const chick = W('chick|baby|juvenile|duckling|gosling|poult').test(p);
+      const age = chick ? 'juvenile' : 'adult';
+      const babyName = (n) => n === 'Duck' ? 'Duckling' : n === 'Goose' ? 'Gosling' : n === 'Swan' ? 'Cygnet' : `${n} chick`;
+      const bird = (name, latin, variant, size, blurb, extra = {}) => lib({ species: 'chicken', name: chick ? babyName(name) : name, latin, options: { seed: 11, quality: 'high', variant, age, ...extra, ...(size ? { overrides: { size } } : {}) }, blurb });
+      if (W('duck|duckling').test(p)) return bird('Duck', W('mallard').test(p) ? 'Anas platyrhynchos' : 'Anas platyrhynchos domesticus', W('white|yellow').test(p) ? 'leghorn' : 'buff', 0.72, 'A waterfowl built on the chicken rig with a plump body, flat bill and dense feathers.', { sex: 'female' });
+      if (W('goose|gosling').test(p)) return bird('Goose', 'Anser anser', W('white|snow').test(p) ? 'leghorn' : 'buff', 1.12, 'A large waterfowl built on the chicken rig with a long neck, heavy body and strong bill.');
+      if (W('swan').test(p)) return bird('Swan', 'Cygnus olor', 'leghorn', 1.32, 'An elegant white waterfowl built on the chicken rig with a long curved neck and a broad body.');
+      if (W('turkey').test(p)) return bird('Turkey', 'Meleagris gallopavo', W('white|snow').test(p) ? 'leghorn' : 'buff', 1.22, 'A big ground bird built on the chicken rig with a heavy body, bare head and fan tail.', { sex: 'male' });
+      if (W('peacock|peahen').test(p)) return bird(W('peahen').test(p) ? 'Peahen' : 'Peacock', 'Pavo cristatus', 'australorp', 1.05, 'A showy ground bird built on the chicken rig with a glossy dark body and a long train.', { sex: W('peahen').test(p) ? 'female' : 'male' });
+      if (W('flamingo').test(p)) return bird('Flamingo', 'Phoenicopterus roseus', 'buff', 1.1, 'A tall wading bird built on the chicken rig with a long neck, slender legs and soft pink tones.');
+      if (W('heron|crane|stork').test(p)) {
+        const name = W('heron').test(p) ? 'Heron' : W('crane').test(p) ? 'Crane' : 'Stork';
+        const latin = name === 'Heron' ? 'Ardeidae' : name === 'Crane' ? 'Gruidae' : 'Ciconiidae';
+        return bird(name, latin, W('white|snow').test(p) ? 'leghorn' : 'barred', name === 'Stork' ? 1.25 : 1.15, 'A tall long-legged wader built on the chicken rig with a long neck and a sharp bill.');
+      }
+      if (W('seagull|gull').test(p)) return bird('Seagull', 'Laridae', 'leghorn', 0.68, 'A coastal bird built on the chicken rig with a white body, grey-tipped wings and a hooked bill.');
+      if (W('albatross').test(p)) return bird('Albatross', 'Diomedea', 'leghorn', 1.1, 'A wide-ranging sea bird built on the chicken rig with long narrow wings and a heavy bill.');
+      if (W('pelican').test(p)) return bird('Pelican', 'Pelecanus', 'leghorn', 1.25, 'A big water bird built on the chicken rig with a long bill and a heavy body.');
+      if (W('puffin').test(p)) return bird('Puffin', 'Fratercula', 'australorp', 0.52, 'A small sea bird built on the chicken rig with a black-and-white body and a stout bill.');
+      if (W('penguin').test(p)) return bird('Penguin', 'Spheniscidae', 'australorp', 1.0, 'A flightless sea bird built on the chicken rig with a black-and-white body and a waddling walk.');
+      if (W('quail|partridge|pheasant|guinea\\s*fowl').test(p)) {
+        const name = W('quail').test(p) ? 'Quail' : W('partridge').test(p) ? 'Partridge' : W('pheasant').test(p) ? 'Pheasant' : 'Guinea fowl';
+        const latin = name === 'Quail' ? 'Coturnix' : name === 'Partridge' ? 'Perdix perdix' : name === 'Pheasant' ? 'Phasianus colchicus' : 'Numida meleagris';
+        const size = name === 'Quail' ? 0.5 : name === 'Partridge' ? 0.65 : name === 'Pheasant' ? 0.85 : 0.8;
+        return bird(name, latin, name === 'Guinea fowl' ? 'speckled' : 'buff', size, 'A ground-dwelling game bird built on the chicken rig with a plump body and speckled feathers.');
+      }
       let variant = null, name = 'Chicken';
-      if (W('leghorn|white').test(p)) { variant = 'leghorn'; name = 'Leghorn chicken'; } else if (W('barred|plymouth').test(p)) { variant = 'barred'; name = 'Barred rock chicken'; } else if (W('buff|golden|orange').test(p)) { variant = 'buff'; name = 'Buff orpington'; } else if (W('speckled').test(p)) { variant = 'speckled'; name = 'Speckled chicken'; } else if (W('australorp|black').test(p)) { variant = 'australorp'; name = 'Australorp chicken'; } else if (W('red|rhode').test(p)) { variant = 'red'; name = 'Rhode Island red'; }
+      if (W('leghorn|white').test(p)) { variant = 'leghorn'; name = 'Leghorn chicken'; } else if (W('barred|plymouth|grey|gray').test(p)) { variant = 'barred'; name = 'Barred rock chicken'; } else if (W('buff|golden|orange|brown').test(p)) { variant = 'buff'; name = 'Buff orpington'; } else if (W('speckled').test(p)) { variant = 'speckled'; name = 'Speckled chicken'; } else if (W('australorp|black|dark').test(p)) { variant = 'australorp'; name = 'Australorp chicken'; } else if (W('red|rhode').test(p)) { variant = 'red'; name = 'Rhode Island red'; }
       const male = W('rooster|cock|cockerel').test(p) || (!W('hen').test(p) && !W('chick').test(p));
       if (W('rooster|cock|cockerel').test(p)) name = 'Rooster';
-      if (W('chick|baby').test(p)) { name = 'Chick'; }
-      return lib({ species: 'chicken', name, latin: 'Gallus gallus domesticus', options: { seed: 3, quality: 'high', sex: W('hen|chick').test(p) ? 'female' : male ? 'male' : undefined, age: W('chick|baby').test(p) ? 'juvenile' : 'adult', ...(variant ? { variant } : {}) }, blurb: 'A feathered ground bird with a red comb, wattles and a flapping flight.' });
+      else if (W('hen').test(p)) name = name === 'Chicken' ? 'Hen' : name.replace(/chicken$/, 'hen');
+      if (chick) name = 'Chick';
+      return lib({ species: 'chicken', name, latin: 'Gallus gallus domesticus', options: { seed: 3, quality: 'high', sex: W('hen|chick').test(p) ? 'female' : male ? 'male' : undefined, age, ...(variant ? { variant } : {}) }, blurb: 'A feathered ground bird with a red comb, wattles and a flapping flight.' });
     },
   },
   {
-    re: W('crow|raven|rook|magpie(?!\\s*butterfly)'),
+    re: W('crow|raven|rook|magpie(?!\\s*butterfly)|jay|owl|pigeon|dove|parrot|macaw|cockatoo|cockatiel|budgie|parakeet|sparrow|robin|finch|canary|cardinal|bluebird|blue\\s*bird|wren|woodpecker|kingfisher|hummingbird|swallow|starling|thrush|nightingale|mockingbird|oriole|goldfinch|lark|bunting|warbler|chickadee'),
     make: (prompt, p) => {
+      const juv = W('chick|baby|juvenile|fledgling').test(p);
+      const age = juv ? 'juvenile' : 'adult';
+      if (W('owl').test(p)) return lib({ species: 'crow', name: juv ? 'Owlet' : W('snowy|white|snow').test(p) ? 'Snowy owl' : 'Owl', latin: 'Strix aluco', options: { seed: 9, quality: 'high', age, variant: W('white|snow|pale').test(p) ? 'hooded' : 'carrion', overrides: { size: 1.32, tailK: 0.72 } }, blurb: 'A nocturnal bird of prey built on the crow rig with a rounder build, soft plumage and a silent flight.' });
+      if (W('pigeon|dove').test(p)) {
+        const dove = W('dove').test(p);
+        return lib({ species: 'crow', name: dove ? 'Dove' : 'Pigeon', latin: 'Columba livia', options: { seed: 9, quality: 'high', age, variant: W('white|snow').test(p) ? 'hooded' : 'carrion', overrides: { size: dove ? 0.78 : 0.9, tailK: 1.15 } }, blurb: 'A plump city bird built on the crow rig with a small head, full chest and quick wingbeats.' });
+      }
+      if (W('parrot|macaw|cockatoo|cockatiel|budgie|parakeet').test(p)) {
+        let name = 'Parrot', latin = 'Psittaciformes', size = 0.85, tailK = 1.15;
+        if (W('macaw').test(p)) { name = 'Macaw'; latin = 'Ara'; size = 1.0; tailK = 1.8; }
+        else if (W('cockatoo').test(p)) { name = 'Cockatoo'; latin = 'Cacatuidae'; size = 0.95; tailK = 0.9; }
+        else if (W('cockatiel').test(p)) { name = 'Cockatiel'; latin = 'Nymphicus hollandicus'; size = 0.72; tailK = 1.4; }
+        else if (W('budgie|parakeet').test(p)) { name = W('budgie').test(p) ? 'Budgerigar' : 'Parakeet'; latin = 'Melopsittacus undulatus'; size = 0.5; tailK = 1.4; }
+        const variant = W('white|snow|yellow|gold').test(p) ? 'hooded' : W('grey|gray|brown').test(p) ? 'carrion' : 'american';
+        return lib({ species: 'crow', name, latin, options: { seed: 9, quality: 'high', age, variant, overrides: { size, tailK } }, blurb: 'A hooked-bill bird built on the crow rig with a compact body, long tail and bright plumage.' });
+      }
+      if (W('magpie|jay').test(p)) {
+        const jay = W('jay').test(p);
+        return lib({ species: 'crow', name: jay ? 'Jay' : 'Magpie', latin: jay ? 'Garrulus glandarius' : 'Pica pica', options: { seed: 9, quality: 'high', age, variant: 'hooded', overrides: { size: jay ? 0.72 : 0.88, tailK: jay ? 1.1 : 1.6 } }, blurb: 'A clever black-and-white bird built on the crow rig with a long tail and a bold hop.' });
+      }
+      const song = SONGBIRDS.find(([re]) => re.test(p));
+      if (song) {
+        const [, name, latin, size] = song;
+        const variant = W('red|orange|yellow|gold|brown').test(p) ? 'carrion' : W('white|grey|gray|blue').test(p) ? 'hooded' : 'american';
+        return lib({ species: 'crow', name, latin, options: { seed: 9, quality: 'high', age, variant, overrides: { size, tailK: 1.1 } }, blurb: 'A small songbird built on the crow rig with a compact body, quick wingbeats and light hops.' });
+      }
       let variant = null, name = 'Crow';
       if (W('raven').test(p)) name = 'Raven';
-      else if (W('hooded').test(p)) { variant = 'hooded'; name = 'Hooded crow'; } else if (W('carrion').test(p)) { variant = 'carrion'; name = 'Carrion crow'; } else if (W('american').test(p)) { variant = 'american'; name = 'American crow'; }
-      return lib({ species: 'crow', name, latin: 'Corvus corone', options: { seed: 3, quality: 'high', ...(variant ? { variant } : {}) }, blurb: 'A glossy corvid with layered feather cards and confident hops.' });
+      else if (W('rook').test(p)) name = 'Rook';
+      else if (W('hooded').test(p)) { variant = 'hooded'; name = 'Hooded crow'; } else if (W('carrion').test(p)) { variant = 'carrion'; name = 'Carrion crow'; } else if (W('american').test(p)) { variant = 'american'; name = 'American crow'; } else if (W('grey|gray|brown').test(p)) { variant = 'carrion'; name = 'Carrion crow'; } else if (W('white|pale').test(p)) { variant = 'hooded'; name = 'Hooded crow'; } else if (W('black|dark|glossy').test(p)) { variant = 'american'; name = 'American crow'; }
+      return lib({ species: 'crow', name, latin: W('raven').test(p) ? 'Corvus corax' : 'Corvus corone', options: { seed: 3, quality: 'high', age, ...(variant ? { variant } : {}) }, blurb: 'A glossy corvid with layered feather cards and confident hops.' });
     },
   },
   {
-    re: W('eagle|hawk|falcon|osprey|raptor'),
+    re: W('eagle|hawk|falcon|osprey|raptor|vulture|condor|kite|buzzard|harrier|kestrel'),
     make: (prompt, p) => {
+      const juv = W('chick|eaglet|eyas|baby|juvenile').test(p);
+      const age = juv ? 'juvenile' : 'adult';
+      if (W('vulture|condor').test(p)) {
+        const condor = W('condor').test(p);
+        return lib({ species: 'eagle', name: condor ? 'Condor' : 'Vulture', latin: condor ? 'Gymnogyps californianus' : 'Gyps fulvus', options: { seed: 8, quality: 'high', age, variant: 'golden', overrides: { size: condor ? 1.25 : 1.15 } }, blurb: 'A soaring scavenger built on the eagle rig with broad wings, a bare head and a heavy hooked bill.' });
+      }
+      if (W('kite|buzzard|harrier|kestrel').test(p)) {
+        const name = W('kite').test(p) ? 'Kite' : W('buzzard').test(p) ? 'Buzzard' : W('harrier').test(p) ? 'Harrier' : 'Kestrel';
+        const latin = name === 'Kite' ? 'Milvus' : name === 'Buzzard' ? 'Buteo' : name === 'Harrier' ? 'Circus' : 'Falco tinnunculus';
+        return lib({ species: 'eagle', name, latin, options: { seed: 8, quality: 'high', age, variant: 'golden', overrides: { size: name === 'Kestrel' ? 0.62 : name === 'Kite' ? 0.8 : 0.9 } }, blurb: 'A patient hunter built on the eagle rig with broad wings, sharp eyes and a hooked beak.' });
+      }
       const golden = W('golden|brown|hawk|falcon').test(p) && !W('bald').test(p);
-      return lib({ species: 'eagle', name: golden ? (W('hawk').test(p) ? 'Hawk' : W('falcon').test(p) ? 'Falcon' : 'Golden eagle') : 'Bald eagle', latin: golden ? 'Aquila chrysaetos' : 'Haliaeetus leucocephalus', options: { seed: 3, quality: 'high', variant: golden ? 'golden' : 'bald' }, blurb: 'A hooked-beak raptor with spanning wings and a powerful takeoff.' });
+      const name = W('hawk').test(p) ? 'Hawk' : W('falcon').test(p) ? 'Falcon' : W('osprey').test(p) ? 'Osprey' : golden ? 'Golden eagle' : 'Bald eagle';
+      return lib({ species: 'eagle', name: W('white|snow').test(p) && !golden ? 'White-headed eagle' : name, latin: golden ? 'Aquila chrysaetos' : 'Haliaeetus leucocephalus', options: { seed: 3, quality: 'high', age, variant: golden ? 'golden' : 'bald' }, blurb: 'A hooked-beak raptor with spanning wings and a powerful takeoff.' });
     },
   },
   {
-    re: W('snake|python|cobra|viper|rattlesnake|rattler|serpent|boa'),
-    make: (prompt, p) => lib({ species: 'snake', name: W('rattler|rattlesnake|viper').test(p) ? 'Rattlesnake' : W('cobra').test(p) ? 'Cobra' : W('python|boa').test(p) ? 'Python' : 'Corn snake', latin: 'Pantherophis guttatus', options: { seed: 3, quality: 'high', variant: W('rattl|viper').test(p) ? 'rattlesnake' : 'corn' }, blurb: 'A scale-covered serpent with slithering spine waves, coil and strike.' }),
+    re: W('snake|python|cobra|viper|rattlesnake|rattler|serpent|boa|anaconda|mamba|adder|asp'),
+    make: (prompt, p) => {
+      const juv = W('hatchling|baby|juvenile|young').test(p);
+      const age = juv ? 'juvenile' : 'adult';
+      const mk = (name, latin, variant, overrides, blurb) => lib({ species: 'snake', name, latin, options: { seed: 8, quality: 'high', age, variant, ...(overrides ? { overrides } : {}) }, blurb });
+      if (W('anaconda').test(p)) return mk(juv ? 'Anaconda hatchling' : 'Green anaconda', 'Eunectes murinus', 'corn', { size: 1.8, shape: { length: 1, girth: 1.5, head: 1.05, tail: 1 } }, 'A giant constrictor built on the snake rig with a thick body and a broad head.');
+      if (W('mamba').test(p)) return mk(W('black').test(p) ? 'Black mamba' : 'Mamba', 'Dendroaspis', 'corn', { size: 1.15 }, 'A fast, slender hunter built on the snake rig with a long body and a narrow head.');
+      if (W('cobra').test(p)) return mk(W('king').test(p) ? 'King cobra' : 'Cobra', W('king').test(p) ? 'Ophiophagus hannah' : 'Naja', 'corn', { size: 1.1 }, 'A hooded serpent built on the snake rig with a raised head and a warning display.');
+      if (W('python').test(p)) return mk('Python', 'Pythonidae', 'corn', { size: 1.25, shape: { length: 1, girth: 1.25, head: 1.02, tail: 1 } }, 'A heavy constrictor built on the snake rig with a thick body and strong coils.');
+      if (W('boa').test(p)) return mk('Boa constrictor', 'Boa constrictor', 'corn', { size: 1.1, shape: { length: 1, girth: 1.18, head: 1.02, tail: 1 } }, 'A stout constrictor built on the snake rig with warm blotched scales.');
+      if (W('rattler|rattlesnake|viper|adder|asp').test(p)) return mk('Rattlesnake', 'Crotalus', 'rattlesnake', null, 'A venomous viper with a segmented rattle, slit pupils and a fast strike.');
+      if (W('serpent').test(p)) return mk('Serpent', 'Serpentes', 'corn', { size: 1.2 }, 'A long scaled serpent built on the snake rig with a smooth slither and coil.');
+      return mk('Corn snake', 'Pantherophis guttatus', 'corn', null, 'A scale-covered serpent with slithering spine waves, coil and strike.');
+    },
   },
   {
-    re: W('spider|tarantula|arachnid'),
-    make: (prompt, p) => lib({ species: 'spider', name: W('tarantula').test(p) ? 'Tarantula' : 'Wolf spider', latin: 'Lycosidae', options: { seed: 3, quality: 'high', variant: W('tarantula').test(p) ? 'tarantula' : 'wolf' }, blurb: 'An eight-legged procedural arachnid with fuzzy body and scuttling gait.' }),
+    re: W('spider|tarantula|arachnid|scorpion|crab|lobster|shrimp|prawn|tick|mite|harvestman|octopus|squid|cuttlefish'),
+    make: (prompt, p) => {
+      const juv = W('baby|juvenile|tiny|spiderling').test(p);
+      const age = juv ? 'juvenile' : 'adult';
+      const mk = (name, latin, variant, overrides, blurb) => lib({ species: 'spider', name, latin, options: { seed: 9, quality: 'high', age, variant, overrides }, blurb });
+      if (W('crab').test(p)) return mk('Crab', 'Brachyura', 'tarantula', { size: 0.55, legK: 0.55, abdK: 1.65, coatWarmth: 0.6 }, 'A side-stepping crustacean built on the spider rig with a broad shell, short legs and raised pincers.');
+      if (W('lobster').test(p)) return mk('Lobster', 'Nephropidae', 'tarantula', { size: 0.95, legK: 0.75, abdK: 1.9 }, 'A clawed crustacean built on the spider rig with a long segmented body and a fan tail.');
+      if (W('shrimp|prawn').test(p)) return mk(W('prawn').test(p) ? 'Prawn' : 'Shrimp', 'Caridea', 'wolf', { size: 0.32, legK: 0.8, abdK: 1.25 }, 'A small crustacean built on the spider rig with a curved body, thin legs and long antennae.');
+      if (W('scorpion').test(p)) return mk('Scorpion', 'Scorpiones', 'wolf', { size: 0.75, legK: 0.85, abdK: 1.35, coatWarmth: 0.5 }, 'An arachnid built on the spider rig with broad pincers, a segmented body and a raised tail.');
+      if (W('octopus|squid|cuttlefish').test(p)) {
+        const name = W('squid').test(p) ? 'Squid' : W('cuttlefish').test(p) ? 'Cuttlefish' : 'Octopus';
+        const latin = name === 'Squid' ? 'Teuthida' : name === 'Cuttlefish' ? 'Sepiida' : 'Octopus vulgaris';
+        const size = name === 'Octopus' ? 0.95 : name === 'Squid' ? 0.85 : 0.7;
+        return mk(name, latin, 'tarantula', { size, legK: 1.15, abdK: 2.2 }, 'An eight-armed sea creature built on the spider rig with a large soft body and flexible arms.');
+      }
+      if (W('tick|mite|harvestman').test(p)) {
+        const name = W('harvestman').test(p) ? 'Harvestman' : W('mite').test(p) ? 'Mite' : 'Tick';
+        return mk(name, 'Arachnida', 'wolf', { size: name === 'Mite' ? 0.18 : 0.24, legK: 0.75, abdK: 1.8 }, 'A tiny eight-legged arachnid built on the spider rig with a round body and thin legs.');
+      }
+      return mk(W('tarantula').test(p) ? 'Tarantula' : 'Wolf spider', W('tarantula').test(p) ? 'Theraphosidae' : 'Lycosidae', W('tarantula').test(p) ? 'tarantula' : 'wolf', null, 'An eight-legged procedural arachnid with fuzzy body and scuttling gait.');
+    },
+  },
+  // ---- more rodents (rat rig)
+  {
+    re: W('squirrel|chipmunk|hamster|gerbil|guinea\\s*pig|cavy|beaver|dormouse|shrew|muskrat|groundhog|woodchuck|gopher|mole'),
+    make: (prompt, p) => {
+      const juv = W('baby|pup|kit|juvenile|young').test(p);
+      const age = juv ? 'juvenile' : 'adult';
+      const mk = (name, latin, variant, overrides, blurb) => lib({ species: 'rat', name, latin, options: { seed: 10, quality: 'high', age, variant, overrides }, blurb });
+      if (W('squirrel').test(p)) return mk(W('grey|gray').test(p) ? 'Grey squirrel' : W('black').test(p) ? 'Black squirrel' : W('red|orange|ginger').test(p) ? 'Red squirrel' : 'Squirrel', 'Sciurus', W('black|dark').test(p) ? 'dark' : 'agouti', { tail: 0.95, tailThick: 2.6, ear: 1.2, coatWarmth: 1.35, coatLightness: 0.12, size: 1.05 }, 'A bushy-tailed tree rodent built on the rat rig with a full tail, tufted ears and a warm coat.');
+      if (W('chipmunk').test(p)) return mk('Chipmunk', 'Tamias', 'agouti', { tail: 0.9, tailThick: 1.9, ear: 1.15, coatWarmth: 0.85, coatLightness: 0.12, size: 0.72 }, 'A small striped ground squirrel built on the rat rig with a fluffy tail and quick hops.');
+      if (W('hamster').test(p)) return mk(W('golden|syrian').test(p) ? 'Golden hamster' : 'Hamster', 'Mesocricetus auratus', W('white|albino|snow').test(p) ? 'albino' : 'agouti', { tail: 0.22, tailThick: 0.45, ear: 0.9, muzzle: 0.82, coatWarmth: 0.45, size: 0.82 }, 'A round burrowing rodent built on the rat rig with a very short tail, full cheeks and a soft coat.');
+      if (W('gerbil').test(p)) return mk('Gerbil', 'Meriones unguiculatus', 'agouti', { tail: 1.45, tailThick: 0.75, ear: 1.05, coatWarmth: 0.35, coatLightness: 0.1, size: 0.78 }, 'A small desert rodent built on the rat rig with a long tufted tail and strong hind legs.');
+      if (W('guinea\\s*pig|cavy').test(p)) return mk('Guinea pig', 'Cavia porcellus', W('white|albino|snow').test(p) ? 'albino' : 'agouti', { tail: 0.04, tailThick: 0.15, ear: 0.7, muzzle: 0.85, coatWarmth: 0.5, size: 1.35 }, 'A plump tailless rodent built on the rat rig with a round body, small ears and a soft coat.');
+      if (W('beaver').test(p)) return mk('Beaver', 'Castor canadensis', 'dark', { tail: 1.15, tailThick: 3.4, ear: 0.5, muzzle: 0.95, coatWarmth: -0.5, size: 1.95 }, 'A semi-aquatic builder built on the rat rig with a broad flat tail, dense coat and strong jaw.');
+      if (W('muskrat').test(p)) return mk('Muskrat', 'Ondatra zibethicus', 'dark', { tail: 1.1, tailThick: 0.9, ear: 0.55, coatWarmth: -0.3, size: 1.15 }, 'A water-loving rodent built on the rat rig with a long thin tail and dense brown coat.');
+      if (W('groundhog|woodchuck').test(p)) return mk(W('woodchuck').test(p) ? 'Woodchuck' : 'Groundhog', 'Marmota monax', 'dark', { tail: 0.65, tailThick: 0.85, ear: 0.7, coatWarmth: 0.2, size: 1.5 }, 'A stocky burrowing rodent built on the rat rig with a broad body, short tail and warm coat.');
+      if (W('gopher').test(p)) return mk('Gopher', 'Geomyidae', 'agouti', { tail: 0.55, tailThick: 0.6, ear: 0.5, muzzle: 0.85, coatWarmth: 0.4, size: 0.9 }, 'A pocket gopher built on the rat rig with a stout body, tiny ears and short tail.');
+      if (W('shrew').test(p)) return mk('Shrew', 'Soricidae', 'dark', { tail: 0.7, tailThick: 0.5, ear: 0.35, muzzle: 1.15, coatWarmth: -0.2, size: 0.58 }, 'A tiny insect hunter built on the rat rig with a pointed snout, tiny eyes and a short tail.');
+      if (W('dormouse').test(p)) return mk('Dormouse', 'Gliridae', 'agouti', { tail: 1.2, tailThick: 0.9, ear: 1.15, coatWarmth: 0.65, coatLightness: 0.15, size: 0.68 }, 'A sleepy tree rodent built on the rat rig with a fluffy tail and big round ears.');
+      if (W('mole').test(p)) return mk('Mole', 'Talpa europaea', 'dark', { tail: 0.35, tailThick: 0.45, ear: 0.3, muzzle: 1.05, legs: 0, size: 0.8 }, 'A burrowing insect hunter built on the rat rig with a slim body, tiny eyes and strong forefeet.');
+      return mk('Rat', 'Rattus norvegicus', 'wild', null, 'A clever rodent with a scaly tail, rearing and grooming behaviours.');
+    },
   },
   {
     re: W('rat|rodent'),
-    make: (prompt, p) => lib({ species: 'rat', name: 'Rat', latin: 'Rattus norvegicus', options: { seed: 4, quality: 'high', age: W('baby|pup|tiny|juvenile').test(p) ? 'juvenile' : 'adult', ...(W('white|albino').test(p) ? { variant: 'albino' } : W('hooded').test(p) ? { variant: 'hooded' } : W('black|dark').test(p) ? { variant: 'dark' } : {}) }, blurb: 'A clever rodent with a scaly tail, rearing and grooming behaviours.' }),
+    make: (prompt, p) => lib({ species: 'rat', name: W('baby|pup|tiny|juvenile').test(p) ? 'Rat pup' : 'Rat', latin: 'Rattus norvegicus', options: { seed: 4, quality: 'high', age: W('baby|pup|tiny|juvenile').test(p) ? 'juvenile' : 'adult', ...(W('white|albino|pink').test(p) ? { variant: 'albino' } : W('hooded|spotted').test(p) ? { variant: 'hooded' } : W('black|dark').test(p) ? { variant: 'dark' } : W('brown|agouti').test(p) ? { variant: 'agouti' } : {}) }, blurb: 'A clever rodent with a scaly tail, rearing and grooming behaviours.' }),
   },
 ];
 
-const CUSTOM_RULES = [
-  { re: W('snow\\s*leopard|leopard'), done: true },
+const LEVEL_RE = W('forest\\s*path|forest|woods|woodland|ruins?|ruined|stone\\s*arch(?:es)?|archway|terrain|level|trail|clearing|glade');
+const CREATURE_ANY_RE = W('leopard|lion|cheetah|mouse|mice|cat|kitten|pike|fish|trout|dog|puppy|fox|wolf|bear|deer|horse|cow|sheep|goat|pig|boar|rabbit|bunny|frog|chicken|rooster|crow|raven|eagle|hawk|shark|snake|spider|rat|dragon|mantis|butterfly|moth|panda|robot|drake|wyvern|tiger|jaguar|panther|ocelot|cougar|puma|lynx|bobcat|caracal|otter|ferret|weasel|stoat|badger|wolverine|meerkat|mongoose|mink|marten|squirrel|chipmunk|hamster|gerbil|guinea|beaver|vole|dormouse|shrew|muskrat|groundhog|gopher|mole|coyote|jackal|dingo|hyena|donkey|mule|unicorn|zebra|yak|buffalo|bison|moose|caribou|elk|antelope|gazelle|impala|oryx|alpaca|llama|pika|newt|salamander|axolotl|owl|pigeon|dove|parrot|macaw|cockatoo|budgie|parakeet|sparrow|robin|finch|canary|cardinal|bluebird|wren|woodpecker|kingfisher|hummingbird|swallow|starling|thrush|jay|magpie|vulture|condor|kite|buzzard|harrier|kestrel|duck|goose|swan|turkey|quail|peacock|flamingo|heron|crane|stork|seagull|gull|albatross|pelican|puffin|penguin|lizard|gecko|iguana|chameleon|skink|anole|monitor|crocodile|alligator|caiman|python|cobra|viper|rattlesnake|anaconda|mamba|boa|scorpion|crab|lobster|shrimp|tick|mite|octopus|squid|dolphin|whale|orca|porpoise|beluga|manatee|phoenix|dinosaur|dino|raptor|trex|stegosaurus|triceratops|tyrannosaurus|pterodactyl|elephant|giraffe|monkey|gorilla|kangaroo|koala|turtle|tortoise|camel');
+
+// ------------------------------------------------------------------ size and mood traits
+const SIZE_TRAITS = [
+  { re: W('tiny|teeny|mini|miniature|micro|wee|pocket|pygmy'), mul: 0.68, label: 'Tiny', prefix: 'Tiny' },
+  { re: W('small|little'), mul: 0.8, label: 'Small', prefix: 'Small' },
+  { re: W('huge|giant|gigantic|massive|colossal|enormous|mammoth|titan|titanic|large|big'), mul: 1.55, label: 'Giant', prefix: 'Giant' },
 ];
 
-const LEVEL_RE = W('forest\\s*path|forest|woods|woodland|ruins?|ruined|stone\\s*arch(?:es)?|archway|terrain|level|trail|clearing|glade');
-const CREATURE_ANY_RE = W('leopard|lion|cheetah|mouse|mice|cat|kitten|pike|fish|trout|dog|puppy|fox|wolf|bear|deer|horse|cow|sheep|goat|pig|boar|rabbit|bunny|frog|chicken|rooster|crow|raven|eagle|hawk|shark|snake|spider|rat|dragon|mantis|butterfly|moth|panda|robot|drake|wyvern');
+function detectSize(text) {
+  for (const s of SIZE_TRAITS) if (s.re.test(text)) return s;
+  return null;
+}
+
+function prefixName(name, word) {
+  const first = String(name).split(' ')[0].toLowerCase();
+  if (first === word.toLowerCase() || first === 'giant' || first === 'tiny' || first === 'small') return name;
+  const rest = name.charAt(0).toLowerCase() + name.slice(1);
+  return `${word} ${rest}`;
+}
+
+function applyTraits(rec, p) {
+  if (!rec || rec.kind === 'level') return rec;
+  const size = detectSize(p);
+  if (size) {
+    rec.sizeLabel = size.label;
+    rec.sizeMul = size.mul;
+    if (rec.source === 'custom') {
+      rec.options = { ...(rec.options || {}), size: size.mul };
+    } else {
+      const o = rec.options || (rec.options = {});
+      const ov = { ...(o.overrides || {}) };
+      const base = ov.size ?? (o.age === 'juvenile' ? 0.55 : 1);
+      ov.size = +(base * size.mul).toFixed(3);
+      o.overrides = ov;
+    }
+    rec.name = prefixName(rec.name, size.prefix);
+  }
+  const mood = detectMood(p);
+  if (mood) {
+    rec.mood = mood.id;
+    rec.moodLabel = mood.label;
+  }
+  return rec;
+}
 
 export function parsePrompt(rawPrompt) {
   const prompt = (rawPrompt || '').trim();
@@ -392,31 +842,43 @@ export function parsePrompt(rawPrompt) {
   }
 
   // 2) bespoke hand-coded showpieces
-  if (W('dragon|wyvern|drake|wyrm').test(p)) return customRecipe('dragon', prompt, p, hash);
-  if (W('mantis|mantid|praying').test(p)) return customRecipe('mantis', prompt, p, hash);
-  if (W('butterfly|moth').test(p)) return customRecipe('butterfly', prompt, p, hash);
-  if (W('robot|robotic|mech|android|droid|automaton|clockwork|bot').test(p)) return customRecipe('robot', prompt, p, hash);
+  if (W('dinosaur|dino|t-?rex|tyrannosaurus|trex|raptor|velociraptor|deinonychus|stegosaurus|triceratops|brachiosaurus|diplodocus|apatosaurus|sauropod|spinosaurus|ankylosaurus|pterodactyl|pteranodon|pterosaur').test(p)) return applyTraits(customRecipe('dinosaur', prompt, p, hash), p);
+  if (W('phoenix|firebird|fire\\s*bird').test(p)) return applyTraits(customRecipe('phoenix', prompt, p, hash), p);
+  if (W('dragon|wyvern|drake|wyrm').test(p) && !W('komodo|bearded|water\\s*dragon').test(p)) return applyTraits(customRecipe('dragon', prompt, p, hash), p);
+  if (W('mantis|mantid|praying').test(p)) return applyTraits(customRecipe('mantis', prompt, p, hash), p);
+  if (W('butterfly|moth|monarch').test(p)) return applyTraits(customRecipe('butterfly', prompt, p, hash), p);
+  if (W('robot|robotic|mech|android|droid|automaton|clockwork|bot').test(p)) return applyTraits(customRecipe('robot', prompt, p, hash), p);
 
-  // 3) library species
+  // 3) library species and close relatives
   for (const rule of RULES) {
     if (rule.re.test(p)) {
       const rec = rule.make(prompt, p, hash);
       rec.prompt = prompt;
       rec.seed = rec.seed ?? hash % 900 + 1;
-      return rec;
+      return applyTraits(rec, p);
     }
   }
 
   // 4) generic fallbacks
-  if (W('monster|creature|beast|kaiju').test(p)) return customRecipe('dragon', prompt, p, hash);
-  if (W('insect|bug').test(p)) return customRecipe('mantis', prompt, p, hash);
-  if (W('bird|pet|animal').test(p)) {
-    const rec = lib({ species: 'fox', name: 'Red fox', latin: 'Vulpes vulpes', options: { seed: (hash % 800) + 1, quality: 'high', variant: 'red' }, blurb: 'Closest match in the procedural bestiary: a red fox.' });
-    rec.prompt = prompt; rec.fallback = true; return rec;
+  if (W('monster|creature|beast|kaiju|leviathan|titan').test(p)) {
+    const rec = customRecipe('dragon', prompt, p, hash);
+    return applyTraits(rec, p);
   }
+  if (W('insect|bug|arthropod').test(p)) {
+    const rec = customRecipe('mantis', prompt, p, hash);
+    return applyTraits(rec, p);
+  }
+  const generic = (species, name, latin, over, blurb) => {
+    const rec = lib({ species, name, latin, options: { seed: (hash % 800) + 1, quality: 'high', ...over }, blurb });
+    rec.prompt = prompt; rec.fallback = true;
+    return applyTraits(rec, p);
+  };
+  if (W('bird|fowl|poultry').test(p)) return generic('crow', 'Crow', 'Corvus brachyrhynchos', { variant: 'american' }, 'Closest match in the procedural bestiary: a crow.');
+  if (W('reptile|amphibian').test(p)) return generic('snake', 'Corn snake', 'Pantherophis guttatus', { variant: 'corn' }, 'Closest match in the procedural bestiary: a corn snake.');
+  if (W('pet|animal|mammal').test(p)) return generic('dog', 'Dog', 'Canis lupus familiaris', { variant: 'retriever' }, 'Closest match in the procedural bestiary: a dog.');
   const rec = lib({ species: 'fox', name: 'Red fox', latin: 'Vulpes vulpes', options: { seed: (hash % 800) + 1, quality: 'high', variant: 'red' }, blurb: 'Closest match in the procedural bestiary: a red fox.' });
   rec.prompt = prompt; rec.fallback = true;
-  return rec;
+  return applyTraits(rec, p);
 }
 
 export function levelFromPreset(preset) {

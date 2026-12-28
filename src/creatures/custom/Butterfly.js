@@ -23,6 +23,18 @@ const PALETTES = {
     name: 'Ivory Ghost', base: '#efe4cd', mid: '#fff8e8', deep: '#cbb48f', edge: '#2c2116', vein: '#49392a', dot: '#2b2116',
     body: '#2a2119', bodyAccent: '#d8bd92', eye: '#0e0c0a', eyeGlow: '#2c200c', fuzz: '#453526', sparkle: '#fff0c4',
   },
+  violet: {
+    name: 'Violet Emperor', base: '#6a3fc4', mid: '#a57bff', deep: '#46258f', edge: '#150b2a', vein: '#1e1038', dot: '#f2e6ff',
+    body: '#241a2c', bodyAccent: '#9a7bd0', eye: '#0e0a14', eyeGlow: '#2a1a4a', fuzz: '#372a44', sparkle: '#d4c2ff',
+  },
+  crimson: {
+    name: 'Crimson Swallowtail', base: '#c4312e', mid: '#ff6a4d', deep: '#8f1a1c', edge: '#1a0808', vein: '#240b0a', dot: '#ffe6d6',
+    body: '#241512', bodyAccent: '#d06a52', eye: '#0f0908', eyeGlow: '#3a1408', fuzz: '#3c2620', sparkle: '#ffb08a',
+  },
+  emerald: {
+    name: 'Emerald Birdwing', base: '#1c8f5a', mid: '#4fd98b', deep: '#0f5a38', edge: '#07180f', vein: '#0b2216', dot: '#dcffe9',
+    body: '#15231b', bodyAccent: '#6fc493', eye: '#0a120d', eyeGlow: '#123a24', fuzz: '#23382b', sparkle: '#9dffc4',
+  },
 };
 
 function makeButterflyWingTexture(kind, pal, seed = 3) {
@@ -181,7 +193,7 @@ function wingGeometry(kind, mirror = 1) {
 const ease = (t) => U.smoothstep(0, 1, t);
 
 export class Butterfly extends CustomCreature {
-  constructor({ seed = 4, palette = 'monarch' } = {}) {
+  constructor({ seed = 4, palette = 'monarch', size = 1 } = {}) {
     const pal = PALETTES[palette] || PALETTES.monarch;
     super({
       clips: [
@@ -189,7 +201,7 @@ export class Butterfly extends CustomCreature {
         { id: 'glide', label: 'Glide', kind: 'move', speed: 1.5, fly: true },
         { id: 'flutter', label: 'Flutter', kind: 'action', duration: 2.2 },
       ],
-      radius: 1.02, center: new THREE.Vector3(0, 1.18, 0.03), flyY: 1.05,
+      radius: 1.02, center: new THREE.Vector3(0, 1.18, 0.03), flyY: 1.05, size,
     });
     this.info.camAz = 0.26;
     this.info.camEl = 0.18;

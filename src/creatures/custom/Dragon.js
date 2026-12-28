@@ -39,6 +39,24 @@ const PALETTES = {
     membrane: '#9c4b21', membraneEdge: '#43190e', membraneHot: '#d17135',
     fireCore: '#fff7d1', fireMid: '#ffbe4d', fireOuter: '#e46a22', smoke: '#4b3523',
   },
+  violet: {
+    top: '#2a0f3a', side: '#6a3a9c', dark: '#43216b', belly: '#d9c09a', bellyDark: '#85705a',
+    spine: '#2c1c3e', horn: '#c9b6dc', hornTip: '#f4ecff', claw: '#221a2c', eye: '#ffe36e', eyeGlow: '#ff9d2e',
+    membrane: '#5b2f84', membraneEdge: '#1c0d2e', membraneHot: '#8e60bd',
+    fireCore: '#fff0ff', fireMid: '#c88bff', fireOuter: '#7b3ad6', smoke: '#2f2344',
+  },
+  copper: {
+    top: '#3d1c0c', side: '#a85324', dark: '#6d3216', belly: '#e8c08a', bellyDark: '#9a7448',
+    spine: '#3a2418', horn: '#d7b48a', hornTip: '#ffeed0', claw: '#2a1a10', eye: '#d9ff8a', eyeGlow: '#8fe03c',
+    membrane: '#8b3f1e', membraneEdge: '#33140a', membraneHot: '#c9703d',
+    fireCore: '#fff6c8', fireMid: '#ffb347', fireOuter: '#d95a1e', smoke: '#4a2d1d',
+  },
+  ivory: {
+    top: '#cbbfa8', side: '#efe6d4', dark: '#d8ccb5', belly: '#fbf6ea', bellyDark: '#b9ae99',
+    spine: '#a5967f', horn: '#e6d9bd', hornTip: '#fffaf0', claw: '#5a5046', eye: '#8af0d0', eyeGlow: '#2fc7a8',
+    membrane: '#c9a882', membraneEdge: '#5f4b38', membraneHot: '#e7cba4',
+    fireCore: '#fffdf0', fireMid: '#ffe7a8', fireOuter: '#f0b05a', smoke: '#b7ad9d',
+  },
 };
 
 function profileAt(keys, t) {
@@ -56,7 +74,7 @@ function profileAt(keys, t) {
 const ease = (t) => U.smoothstep(0, 1, t);
 
 export class Dragon extends CustomCreature {
-  constructor({ seed = 7, palette = 'crimson' } = {}) {
+  constructor({ seed = 7, palette = 'crimson', size = 1 } = {}) {
     const pal = PALETTES[palette] || PALETTES.crimson;
     super({
       clips: [
@@ -66,7 +84,7 @@ export class Dragon extends CustomCreature {
         { id: 'fire', label: 'Fire Breath', kind: 'action', duration: 2.2 },
         { id: 'buffet', label: 'Wing Buffet', kind: 'action', duration: 2.0 },
       ],
-      radius: 2.4, center: new THREE.Vector3(0, 1.1, -0.12), flyY: 0.7,
+      radius: 2.4, center: new THREE.Vector3(0, 1.1, -0.12), flyY: 0.7, size,
     });
     this.palette = pal;
     this.paletteName = palette;

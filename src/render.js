@@ -4,6 +4,7 @@ import { clipLabel, fmt } from './creatures/Adapter.js';
 import * as C from './constants.js';
 import { QUALITY_LEVELS } from './quality.js';
 import { getDailyChallenge, getDailyResult, getBest, formatDailyDate } from './challenge.js';
+import { pickMoodAction } from './creatures/moods.js';
 const { esc, ico, TOOL_DEFS, LEVEL_ROW_DEFS, DEFAULT_LOADING_TEXT } = C;
 
 export class RenderMixin {
@@ -439,8 +440,9 @@ export class RenderMixin {
       ${recentHtml}
       <div class="meta-box">
         <div class="meta-title">Bestiary</div>
-        <div class="meta-fact">Real animals: snow leopard, lion, cheetah, cat, fox, wolf, dog, mouse, rat, rabbit, deer, horse, fish, shark, eagle, crow, chicken, frog, snake, spider and more</div>
-        <div class="meta-fact">Bespoke builds: dragon, robot dog, praying mantis, butterfly</div>
+        <div class="meta-fact">Real animals: snow leopard, lion, tiger, cheetah, cat, fox, wolf, dog, mouse, rat, rabbit, squirrel, deer, horse, cow, sheep, goat, fish, shark, dolphin, eagle, owl, crow, parrot, duck, frog, snake, lizard, spider and more</div>
+        <div class="meta-fact">Bespoke builds: dragon, robot dog, praying mantis, butterfly, dinosaur, phoenix</div>
+        <div class="meta-fact">Traits: colours, sizes from tiny to giant, and moods like playful, fierce or sleepy</div>
         <div class="meta-fact">Levels: sunset · moonlit · dawn · snow · autumn ruins</div>
       </div>
       ${this.creditLine()}`;
@@ -479,6 +481,12 @@ export class RenderMixin {
   }
 
   playActionInfo(a) {
+    const rec = this.state.creatureRecipe || a.recipe;
+    const moodClip = pickMoodAction(a, rec);
+    if (moodClip) {
+      const c = a.clipMap && a.clipMap.get(moodClip);
+      return { id: moodClip, label: c ? c.label : clipLabel(moodClip) };
+    }
     if (a.kind === 'custom') {
       const pref = ['attack', 'fire', 'strike', 'flutter', 'buffet'];
       for (const id of pref) { const c = a.clipMap.get(id); if (c) return { id, label: c.label }; }

@@ -19,10 +19,22 @@ const PALETTES = {
     shell: '#3aa8a0', shade: '#1e6568', deep: '#0e3a40', belly: '#c9e6d4', band: '#5d9a8a',
     wing: '#42a9a0', wingEdge: '#8ed8cc', vein: '#1c5b5c', spine: '#142a26', eye: '#8a6a24', eyeGlow: '#3d2c08', ocelli: '#ffe89a',
   },
+  crimson: {
+    shell: '#b83a35', shade: '#75201f', deep: '#3f0f12', belly: '#f0c9a0', band: '#c96a5a',
+    wing: '#a83a32', wingEdge: '#e08a72', vein: '#5a1a18', spine: '#331412', eye: '#8a3a18', eyeGlow: '#3d1206', ocelli: '#ffe08a',
+  },
+  obsidian: {
+    shell: '#3a3a46', shade: '#1e1e28', deep: '#0e0e16', belly: '#b9a88f', band: '#5c5c70',
+    wing: '#343440', wingEdge: '#7a7a94', vein: '#1a1a24', spine: '#141018', eye: '#a56a2c', eyeGlow: '#3a2208', ocelli: '#ffd0f0',
+  },
+  frost: {
+    shell: '#b8dce8', shade: '#7fa9bf', deep: '#4a6f85', belly: '#eef8fb', band: '#9cc4d4',
+    wing: '#a9d2e0', wingEdge: '#e2f5fb', vein: '#5c8ba1', spine: '#2c3f4a', eye: '#5a7aa0', eyeGlow: '#1c2f52', ocelli: '#fff3c0',
+  },
 };
 
 export class Mantis extends CustomCreature {
-  constructor({ seed = 5, palette = 'jade' } = {}) {
+  constructor({ seed = 5, palette = 'jade', size = 1 } = {}) {
     const pal = PALETTES[palette] || PALETTES.jade;
     super({
       clips: [
@@ -31,7 +43,7 @@ export class Mantis extends CustomCreature {
         { id: 'strike', label: 'Strike', kind: 'action', duration: 1.5 },
         { id: 'display', label: 'Display', kind: 'action', duration: 2.4 },
       ],
-      radius: 0.98, center: new THREE.Vector3(0, 0.87, -0.02), flyY: 0,
+      radius: 0.98, center: new THREE.Vector3(0, 0.87, -0.02), flyY: 0, size,
     });
     this.palette = pal;
     this.wWalk = 0; this.wStrike = 0; this.wDisplay = 0;

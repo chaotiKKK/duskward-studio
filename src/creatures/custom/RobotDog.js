@@ -6,6 +6,9 @@ const PALETTES = {
   rust: { base: '#8f4a25', dark: '#3a2319', patina: '#3f5a55', accent: '#c08046', plate: '#9c522a', plateDark: '#3b3430', eye: '#6fe8ff', status: '#ff9d3c' },
   steel: { base: '#7c8794', dark: '#20262f', patina: '#3b6f86', accent: '#c7d2df', plate: '#8b98a8', plateDark: '#2a303a', eye: '#8ff6ff', status: '#62ffd0' },
   gold: { base: '#a67a2c', dark: '#3a2a14', patina: '#4d6a4a', accent: '#e2bb6c', plate: '#b58a38', plateDark: '#33291c', eye: '#ffe27a', status: '#ff7a3c' },
+  copper: { base: '#9a5a2b', dark: '#2e1c12', patina: '#3f6a5d', accent: '#e0a05a', plate: '#a8622e', plateDark: '#3a2a1e', eye: '#7ff0ff', status: '#ffb347' },
+  obsidian: { base: '#2b2f38', dark: '#0d1015', patina: '#3a4a63', accent: '#8f9bb0', plate: '#343946', plateDark: '#171b22', eye: '#ff5bd8', status: '#b06bff' },
+  ivory: { base: '#d8cfbd', dark: '#4a4338', patina: '#6e7d78', accent: '#f4ead6', plate: '#e2d8c4', plateDark: '#5c5344', eye: '#7fffe0', status: '#ff8a4a' },
 };
 
 const _v = new THREE.Vector3();
@@ -25,7 +28,7 @@ function piston(a, b, rOuter, matOuter, matInner) {
 }
 
 export class RobotDog extends CustomCreature {
-  constructor({ seed = 11, palette = 'rust' } = {}) {
+  constructor({ seed = 11, palette = 'rust', size = 1 } = {}) {
     const pal = PALETTES[palette] || PALETTES.rust;
     super({
       clips: [
@@ -34,7 +37,7 @@ export class RobotDog extends CustomCreature {
         { id: 'gallop', label: 'Gallop', kind: 'move', speed: 2.7 },
         { id: 'attack', label: 'Attack', kind: 'action', duration: 1.9 },
       ],
-      radius: 1.3, center: new THREE.Vector3(0, 0.82, 0.05), flyY: 0,
+      radius: 1.3, center: new THREE.Vector3(0, 0.82, 0.05), flyY: 0, size,
     });
     this.palette = pal;
     this.wWalk = 0; this.wGallop = 0; this.wAttack = 0;

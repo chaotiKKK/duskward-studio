@@ -10,6 +10,7 @@ import * as C from './constants.js';
 import { AdaptiveQuality, QUALITY_LEVELS, detectStartTier } from './quality.js';
 import { buildShareUrl } from './challenge.js';
 import { setupUpdater, handleUpdateClick } from './updates.js';
+import { pickMoodAction } from './creatures/moods.js';
 const { esc, sleep, LOGO, ICONS, ico, TOOL_DEFS, HERO_CARDS, LEVEL_ROW_DEFS, FX_PRESETS, GIZMO, DEFAULT_LOADING_TEXT } = C;
 
 export class App extends RenderMixin {
@@ -396,10 +397,19 @@ export class App extends RenderMixin {
     s.toolbar = { skeleton: false, weights: false };
     this.applyFinalView();
     s.adapter.setClip('idle', { heading: 0 });
+    if (s.recipe) {
+      const moodAction = pickMoodAction(s.adapter, s.recipe);
+      if (moodAction) {
+        const moodClip = s.adapter.clipMap.get(moodAction);
+        if (moodClip && moodClip.kind !== 'move') this.selectClip(moodAction);
+        else if (!moodClip) s.adapter.playAction(moodAction);
+      }
+    }
     this.renderLeft();
     this.renderStageChrome();
     this.applyChecklistState();
-    this.showToast(`<b>${esc(s.recipe.name)}</b> is ready — ${esc(s.plan.exportLabel)}. Drag to orbit, pick a clip below.`);
+    const moodNote = s.recipe && s.recipe.moodLabel ? ` Mood: ${esc(s.recipe.moodLabel)}.` : '';
+    this.showToast(`<b>${esc(s.recipe.name)}</b> is ready — ${esc(s.plan.exportLabel)}.${moodNote} Drag to orbit, pick a clip below.`);
   }
 
   updateReplay(dt) {

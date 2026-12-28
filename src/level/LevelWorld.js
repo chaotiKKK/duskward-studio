@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import * as U from '../creatures/custom/utils.js';
 import { DEFAULT_QUALITY } from '../quality.js';
+import { pickMoodAction } from '../creatures/moods.js';
 
 export const LEVEL_PRESETS = {
   sunset: {
@@ -818,6 +819,17 @@ export class LevelWorld {
     if (!a) return null;
     if (this.actionTimer > 0) return null;
     let name = null;
+    const moodClip = pickMoodAction(a, a.recipe);
+    if (moodClip) {
+      if (a.kind === 'custom') {
+        const c = a.clips.find((x) => x.id === moodClip);
+        if (c) { a.playAction(c.id); this.currentMoveClip = c.id; this.actionTimer = 1.75; return c.id; }
+      } else {
+        a.playAction(moodClip);
+        this.actionTimer = ['sleep', 'lie', 'loaf', 'sit'].includes(moodClip) ? 4.0 : 1.75;
+        return moodClip;
+      }
+    }
     if (a.kind === 'custom') {
       const pref = ['attack', 'fire', 'strike', 'flutter', 'buffet'];
       const c = a.clips.find((x) => pref.includes(x.id));
