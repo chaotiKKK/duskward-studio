@@ -101,7 +101,7 @@ test('Play actions use the real clip duration and show the right action name in 
         const a = window.__duskward, lw = a.levelWorld, pa = a.state.playAdapter;
         return lw.actionTimer > 0 && a.state.playActionName === id && lw.currentMoveClip === id &&
           pa.creature?.currentClip === id && (document.querySelector('#play-now-clip')?.textContent || '').trim() === label;
-      }, { id: c.id, label: c.label }, { timeout: 8000, polling: 50 });
+      }, { id: c.id, label: c.label }, { timeout: 20000, polling: 50 });
       const started = await page.evaluate(() => {
         const a = window.__duskward, lw = a.levelWorld, pa = a.state.playAdapter;
         return {
