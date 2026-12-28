@@ -39,6 +39,10 @@ export class App extends RenderMixin {
     this.buildDom();
     this.world = new StudioWorld(this.$('#gl'), this.$('#stage'));
     this.levelWorld = new LevelWorld(this.world.renderer);
+    this.levelWorld.onShardEvent = (type, n, total, time) => {
+      if (type === 'done') this.showToast(`All <b>${total}</b> rune shards collected in <b>${time.toFixed(1)} s</b>!`, 5200);
+      else this.showToast(`Rune shard collected — <b>${n}/${total}</b>`, 1600);
+    };
     this.world.setFxConfig(this.state.fx);
     this.bindEvents();
     this.onResize();
@@ -61,7 +65,8 @@ export class App extends RenderMixin {
     this.renderAll();
     this.last = performance.now();
     requestAnimationFrame(this.frame);
-    this.submitPrompt(HERO_PROMPT);
+    const shared = this.readSharedPrompt();
+    this.submitPrompt(shared || HERO_PROMPT);
   }
 
   // ------------------------------------------------------------------ static DOM
@@ -89,6 +94,8 @@ export class App extends RenderMixin {
             <button class="tab-btn" role="tab" data-tab="levels">Levels</button>
             <button class="tab-btn" role="tab" data-tab="play">Play</button>
           </div>
+          <button class="icon-btn" type="button" data-action="capture" title="Save screenshot (P)" aria-label="Save screenshot">${ico('camera')}</button>
+          <button class="icon-btn" type="button" data-action="share" title="Copy share link" aria-label="Copy share link">${ico('link')}</button>
           <button class="icon-btn" type="button" data-action="fullscreen" title="Toggle fullscreen" aria-label="Toggle fullscreen">${ico('expand')}</button>
         </div>
       </header>
@@ -171,6 +178,9 @@ export class App extends RenderMixin {
         case 'play-action': this.doPlayAction(); break;
         case 'exit-play': this.setTab('model'); break;
         case 'restart-play': this.restartPlay(); break;
+        case 'capture': this.saveScreenshot(); break;
+        case 'share': this.copyShareLink(); break;
+        case 'surprise': this.surpriseMe(); break;
         case 'fullscreen': this.toggleFullscreen(); break;
         case 'about': this.showToast('Duskward Studio — a procedural creature forge in pure three.js. No model, texture or animation files are loaded.', 4600); break;
         default: break;
@@ -308,6 +318,9 @@ export class App extends RenderMixin {
       if (e.code === 'KeyR') { e.preventDefault(); if (!e.repeat) this.restartPlay(); return; }
     }
     if (typing) return;
+    if (e.code === 'KeyP' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault(); this.saveScreenshot(); return;
+    }
     if (e.code === 'KeyR' && !e.metaKey && !e.ctrlKey && !e.altKey) {
       const studio = s.tab === 'model' || s.tab === 'animate' || s.tab === 'effects';
       if (studio && !s.empty) { e.preventDefault(); this.replayFromCurrent(); }
@@ -467,6 +480,106 @@ export class App extends RenderMixin {
     this.state.fx = { ...this.state.fx, ...p };
     this.world.setFxConfig(this.state.fx);
     this.renderLeft();
+  }
+
+  // ------------------------------------------------------------------ capture / share / recent
+  saveScreenshot() {
+    const s = this.state;
+    const canvas = this.world.canvas;
+    if (s.tab === 'levels' || s.tab === 'play') this.world.renderer.render(this.levelWorld.scene, this.levelWorld.camera);
+    else this.world.render();
+    const raw = s.tab === 'levels'
+      ? (s.levelRecipe?.name || 'level')
+      : s.tab === 'play'
+        ? `${s.creatureRecipe?.name || 'creature'} in ${s.levelRecipe?.name || 'level'}`
+        : (s.recipe?.name || 'duskward');
+    const slug = String(raw).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'duskward';
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const filename = `duskward-${slug}-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`;
+    canvas.toBlob((blob) => {
+      if (!blob) { this.showToast('Could not save the screenshot.'); return; }
+      const file = typeof File !== 'undefined' ? new File([blob], filename, { type: 'image/png' }) : null;
+      if (file && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: 'Duskward Studio screenshot' })
+          .then(() => this.showToast('Screenshot shared.', 2400))
+          .catch(() => { /* cancelled */ });
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      this.showToast(`Screenshot saved — <b>${esc(filename)}</b>`, 3400);
+    }, 'image/png');
+  }
+
+  readSharedPrompt() {
+    try {
+      const m = /(?:^#|&)p=([^&]+)/.exec(location.hash || '');
+      if (m) return decodeURIComponent(m[1].replace(/\+/g, ' ')).slice(0, 400);
+    } catch (_) { /* ignore */ }
+    return '';
+  }
+
+  setShareHash(prompt) {
+    try { history.replaceState(null, '', `${location.pathname}${location.search}#p=${encodeURIComponent(prompt)}`); } catch (_) { /* ignore */ }
+  }
+
+  clearShareHash() {
+    try { history.replaceState(null, '', `${location.pathname}${location.search}`); } catch (_) { /* ignore */ }
+  }
+
+  async copyShareLink() {
+    const s = this.state;
+    const prompt = s.tab === 'levels'
+      ? (s.levelRecipe?.prompt || '')
+      : s.tab === 'play'
+        ? (s.creatureRecipe?.prompt || '')
+        : (s.recipe?.prompt || '');
+    if (!prompt) { this.showToast('Forge something first — then you can share it.'); return; }
+    if (location.protocol === 'file:') { this.showToast('Share links are only available in the web and Android builds.', 3600); return; }
+    const url = `${location.origin}${location.pathname}${location.search}#p=${encodeURIComponent(prompt)}`;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
+      await navigator.clipboard.writeText(url);
+      this.showToast('Share link copied — it opens this build directly.', 3200);
+    } catch (_) {
+      const ta = document.createElement('textarea');
+      ta.value = url; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (_) { /* ignore */ }
+      ta.remove();
+      this.showToast(ok ? 'Share link copied — it opens this build directly.' : 'Could not copy the link automatically. Copy the address bar URL instead.', 3600);
+    }
+  }
+
+  getRecent() {
+    try {
+      const v = JSON.parse(localStorage.getItem('duskward-recent') || '[]');
+      return Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, 8) : [];
+    } catch (_) { return []; }
+  }
+
+  recordRecent(prompt) {
+    const p = String(prompt || '').trim();
+    if (!p) return;
+    const list = this.getRecent().filter((x) => x !== p);
+    list.unshift(p);
+    try { localStorage.setItem('duskward-recent', JSON.stringify(list.slice(0, 8))); } catch (_) { /* ignore */ }
+  }
+
+  surpriseMe() {
+    const s = this.state;
+    if (s.building || s.playLoading) return;
+    const isLevel = s.tab === 'levels';
+    const pool = SUGGESTIONS.filter((p) => parsePrompt(p).kind === (isLevel ? 'level' : 'creature'));
+    const cur = isLevel ? (s.levelRecipe?.prompt || '') : (s.recipe?.prompt || '');
+    const options = pool.filter((p) => p !== cur);
+    const pick = options[Math.floor(Math.random() * options.length)] || pool[0];
+    if (pick) this.submitPrompt(pick);
   }
 
   // ------------------------------------------------------------------ quality

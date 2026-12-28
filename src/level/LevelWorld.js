@@ -169,6 +169,15 @@ export class LevelWorld {
     this.chaseDist = 6;
     this.chaseHeight = 3;
     this.stats = { trees: 300, stones: 574, blocks: 600, arches: ARCH_Z.length };
+    this.shards = [];
+    this.shardGroup = null;
+    this.shardsCollected = 0;
+    this.shardTotal = 0;
+    this.runTime = 0;
+    this.runStart = 0;
+    this.runActive = false;
+    this.runDone = false;
+    this.onShardEvent = null;
     this.build('sunset');
   }
 
@@ -189,7 +198,7 @@ export class LevelWorld {
     if (this.root) {
       this.scene.remove(this.root);
       this.root.traverse((o) => {
-        if (o.isMesh || o.isPoints) {
+        if (o.isMesh || o.isPoints || o.isSprite) {
           o.geometry?.dispose?.();
           const mats = Array.isArray(o.material) ? o.material : [o.material];
           for (const m of mats) { if (m && !m.userData?.sharedMat) { for (const k of ['map']) m[k]?.dispose?.(); m.dispose?.(); } }
@@ -212,6 +221,7 @@ export class LevelWorld {
     this.buildLights(p, root);
     this.buildAtmosphere(p, root);
     this.buildPond(p, root);
+    this.buildShards(p, root);
     this.applyQuality(this.quality);
     this.animateCamera(0);
   }
@@ -687,6 +697,74 @@ export class LevelWorld {
     }
   }
 
+  buildShards(p, root) {
+    const group = new THREE.Group();
+    group.name = 'rune-shards';
+    group.visible = false;
+    const geo = new THREE.OctahedronGeometry(0.26, 0);
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xff9b3d, emissiveIntensity: 1.5, roughness: 0.25, metalness: 0.1, flatShading: true });
+    const glowTex = U.makeGlowTexture('rgba(255,225,160,1)', 'rgba(255,170,80,0)', 64);
+    const glowMat = new THREE.SpriteMaterial({ map: glowTex, color: 0xffc47a, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending });
+    const trail = [
+      [8, 0.8], [1.5, -1.8], [-5.5, 2.1], [-12.5, -0.9],
+      [-19.5, 2.4], [-26.5, -2.1], [-33.5, 1.3], [-40.5, -1.2],
+    ];
+    this.shards = trail.map(([z, off], i) => {
+      const holder = new THREE.Group();
+      const mesh = new THREE.Mesh(geo, mat);
+      const glow = new THREE.Sprite(glowMat);
+      glow.scale.setScalar(1.25);
+      holder.add(mesh, glow);
+      const x = pathX(z) + off;
+      const y = groundHeight(x, z) + 0.95;
+      const trailPos = { x, y, z };
+      holder.position.set(x, y, z);
+      holder.userData.baseY = y;
+      group.add(holder);
+      return { holder, mesh, collected: false, phase: i * 0.9, trail: trailPos };
+    });
+    root.add(group);
+    this.shardGroup = group;
+    this.shardTotal = this.shards.length;
+    this.shardsCollected = 0;
+    this.runTime = 0;
+    this.runStart = 0;
+    this.runActive = false;
+    this.runDone = false;
+  }
+
+  layoutShards(swimmer) {
+    if (!this.shards.length) return;
+    this.shards.forEach((sh, i) => {
+      let pos;
+      if (swimmer) {
+        const a = (i / this.shards.length) * Math.PI * 2;
+        const r = POND.r * 0.62;
+        pos = { x: POND.x + Math.cos(a) * r, y: POND.waterY + 0.75, z: POND.z + Math.sin(a) * r };
+      } else {
+        pos = sh.trail;
+      }
+      sh.holder.position.set(pos.x, pos.y, pos.z);
+      sh.holder.userData.baseY = pos.y;
+      sh.holder.visible = true;
+      sh.collected = false;
+    });
+    this.shardsCollected = 0;
+    this.shardTotal = this.shards.length;
+    this.runTime = 0;
+    this.runStart = performance.now();
+    this.runDone = false;
+    this.runActive = true;
+    if (this.shardGroup) this.shardGroup.visible = true;
+  }
+
+  // Real elapsed run time, independent of the clamped simulation step.
+  runElapsed() {
+    if (this.runDone) return this.runTime;
+    if (!this.runActive || !this.runStart) return 0;
+    return (performance.now() - this.runStart) / 1000;
+  }
+
   // ------------------------------------------------------------------ play
   setPlayCreature(adapter) {
     if (this.adapter && this.adapter !== adapter) {
@@ -722,11 +800,14 @@ export class LevelWorld {
     this.camPos.set(pl.pos.x - f.x * this.chaseDist, pl.pos.y + this.chaseHeight + 0.5, pl.pos.z - f.z * this.chaseDist);
     this.camLook.copy(pl.pos).addScaledVector(f, 2.2);
     this.camLook.y += Math.max(0.5, info.radius * 0.45);
+    this.layoutShards(swimmer);
   }
 
   clearPlayCreature() {
     if (this.adapter) this.scene.remove(this.adapter.group);
     this.adapter = null;
+    this.runActive = false;
+    if (this.shardGroup) this.shardGroup.visible = false;
     this.keys.forward = this.keys.back = this.keys.left = this.keys.right = this.keys.sprint = false;
   }
 
@@ -804,6 +885,28 @@ export class LevelWorld {
     }
     pl.vel.copy(f).multiplyScalar(pl.speed);
     if (pl.isSwimmer) pl.vel.y = 0;
+
+    // rune shard hunt
+    if (this.runActive && !this.runDone) {
+      this.runTime = this.runElapsed();
+      const reach = 1.05 + Math.min(0.55, (pl.radius || 0.5) * 0.45);
+      for (const sh of this.shards) {
+        if (sh.collected) continue;
+        const dx = pl.pos.x - sh.holder.position.x, dz = pl.pos.z - sh.holder.position.z;
+        if (dx * dx + dz * dz <= reach * reach) {
+          sh.collected = true;
+          sh.holder.visible = false;
+          this.shardsCollected++;
+          if (this.shardsCollected >= this.shardTotal) {
+            this.runTime = this.runElapsed();
+            this.runDone = true; this.runActive = false;
+            this.onShardEvent?.('done', this.shardsCollected, this.shardTotal, this.runTime);
+          } else {
+            this.onShardEvent?.('collect', this.shardsCollected, this.shardTotal, this.runTime);
+          }
+        }
+      }
+    }
 
     // action timer -> back to locomotion
     if (this.actionTimer > 0) {
@@ -915,6 +1018,18 @@ export class LevelWorld {
     if (this.water) {
       this.water.material.opacity = 0.84 + 0.03 * Math.sin(t * 1.6);
       this.water.position.y = POND.waterY + Math.sin(t * 0.9) * 0.008;
+    }
+    // rune shard animation
+    if (this.shardGroup) {
+      this.shardGroup.visible = mode === 'play' && !!this.adapter;
+      if (this.shardGroup.visible) {
+        for (const sh of this.shards) {
+          if (sh.collected) continue;
+          sh.holder.rotation.y = t * 1.6 + sh.phase;
+          sh.holder.position.y = sh.holder.userData.baseY + Math.sin(t * 2.2 + sh.phase) * 0.14;
+          sh.mesh.scale.setScalar(1 + Math.sin(t * 3.1 + sh.phase) * 0.08);
+        }
+      }
     }
     if (mode === 'play') this.updatePlay(dt);
     else this.animateCamera(dt);

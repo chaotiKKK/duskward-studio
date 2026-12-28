@@ -59,6 +59,7 @@ export class RenderMixin {
     dock.innerHTML = `
       <div class="suggest-row">
         ${chips.map((p) => `<button class="suggest-mini" type="button" data-prompt="${esc(p)}" title="${esc(p)}">${esc(p)}</button>`).join('')}
+        <button class="suggest-mini suggest-shuffle" type="button" data-action="surprise" title="Surprise me — random idea" aria-label="Surprise me">${ico('spark')}</button>
       </div>
       <form class="prompt-form" data-form="prompt" autocomplete="off">
         <textarea id="prompt-input" data-draft="main" rows="2" placeholder="${esc(placeholder)}" aria-label="Prompt">${esc(s.draft)}</textarea>
@@ -385,6 +386,10 @@ export class RenderMixin {
         <div class="kbd-row"><span class="kbd">R</span> Restart at the trailhead</div>
         <div class="kbd-row"><span class="kbd">Esc</span> Exit back to the studio</div>
       </div>
+      <div class="info-card">
+        <h4>Rune shard hunt</h4>
+        <p>${(this.levelWorld.shardTotal || 8)} glowing rune shards wait along the trail${swimmer ? ' — your swimmer finds them around the pond' : ''}. Touch each one to collect it. The timer runs from the trailhead; <b>R</b> restarts the run.</p>
+      </div>
       <div class="meta-box">
         <div class="meta-title">Playable rig</div>
         <div class="meta-fact">${a.stats.joints} joints · ${a.kind === 'library' ? 'IK gaits driven by follow()' : 'procedural joint rig'}</div>
@@ -398,12 +403,18 @@ export class RenderMixin {
   }
 
   emptyLeft() {
+    const recent = this.getRecent ? this.getRecent() : [];
+    const recentHtml = recent.length
+      ? `<div class="recent-list">${recent.map((p) => `<button class="recent-item" type="button" data-prompt="${esc(p)}" title="${esc(p)}"><span class="r-ico">${ico('repeat')}</span><span class="r-text">${esc(p)}</span></button>`).join('')}</div>`
+      : `<p class="summary">Builds you forge show up here, so you can reopen them with one click.</p>`;
     return `
       <div class="left-head"><span class="overline">New build</span></div>
       <div class="section-title"><span>How it works</span></div>
       <div class="info-card"><h4>1 · Describe</h4><p>Type a creature with colours, coat, age or mood — or describe a level at sunset, dawn, night, autumn or in snow.</p></div>
       <div class="info-card"><h4>2 · Watch it form</h4><p>Skeleton, volume, weights, wireframe, skin and coat appear stage by stage while the checklist ticks off.</p></div>
       <div class="info-card"><h4>3 · Animate, light, play</h4><p>Play gait and action clips, switch inspection views, tune atmosphere, then take your creature through a ruined forest trail.</p></div>
+      <div class="section-title"><span>Recent builds</span><small>${recent.length ? 'tap to reopen' : 'none yet'}</small></div>
+      ${recentHtml}
       <div class="meta-box">
         <div class="meta-title">Bestiary</div>
         <div class="meta-fact">Real animals: snow leopard, lion, cheetah, cat, fox, wolf, dog, mouse, rat, rabbit, deer, horse, fish, shark, eagle, crow, chicken, frog, snake, spider and more</div>
@@ -476,6 +487,10 @@ export class RenderMixin {
             <span><b>${totalClips}</b> clips</span>
             <span><b>${a.kind === 'library' ? 'IK gait' : 'Procedural rig'}</b></span>
           </div>
+          <div class="play-meta shards">
+            <span>Shards <b id="play-shards">0/${this.levelWorld.shardTotal || 0}</b></span>
+            <span>Time <b id="play-timer">0.0 s</b></span>
+          </div>
         </div>
         <button class="play-exit" type="button" data-action="exit-play">${ico('close')} Exit play <span class="key" style="height:18px;min-width:20px;font-size:9px">Esc</span></button>
       </div>
@@ -516,6 +531,16 @@ export class RenderMixin {
     }
     const el = this.$('#play-now-clip');
     if (el && el.textContent !== label) el.textContent = label;
+    const shEl = this.$('#play-shards');
+    if (shEl) {
+      const txt = `${lw.shardsCollected}/${lw.shardTotal}` + (lw.runDone ? ' ✓' : '');
+      if (shEl.textContent !== txt) shEl.textContent = txt;
+    }
+    const tmEl = this.$('#play-timer');
+    if (tmEl) {
+      const txt = `${lw.runElapsed().toFixed(1)} s`;
+      if (tmEl.textContent !== txt) tmEl.textContent = txt;
+    }
   }
 
   // ------------------------------------------------------------------ checklist state

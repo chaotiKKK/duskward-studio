@@ -13,6 +13,7 @@ export class FlowMixin {
     if (s.playLoading) return;
     if (s.tab === 'play') await this.exitPlay();
     const rec = parsePrompt(prompt);
+    this.setShareHash(rec.prompt);
     if (rec.kind === 'level') {
       s.draft = ''; s.heroDraft = '';
       await this.buildLevelFromPrompt(rec);
@@ -78,6 +79,7 @@ export class FlowMixin {
     this.studioAdapter = adapter;
     s.adapter = adapter; s.plan = buildPlan(adapter);
     this.applyQualityToAdapter(adapter);
+    this.recordRecent(rec.prompt);
     s.building = false; s.lastBuildMs = elapsed; s.forgeSub = DEFAULT_LOADING_TEXT;
     s.toolbar = { skeleton: false, weights: false };
     this.world.setAdapter(adapter);
@@ -97,6 +99,7 @@ export class FlowMixin {
     s.levelPreset = rec.preset; s.levelRecipe = rec;
     this.world.setFxTab(false);
     this.levelWorld.build(rec.preset);
+    this.recordRecent(rec.prompt);
     this.startLevelReveal();
     this.renderAll();
     this.showToast(`Level forged — <b>${esc(rec.name)}</b>. Enter play to walk the path.`);
@@ -183,6 +186,7 @@ export class FlowMixin {
     if (s.tab === 'play') { this.exitPlay(); }
     s.empty = true; s.draft = ''; s.heroDraft = '';
     s.tab = 'model'; s.view = 'studio'; s.levelRevealing = false;
+    this.clearShareHash();
     s.replay = { active: false, t: 0, stageIdx: -1, rows: 0, total: 0 };
     s.clipReturn = 0; s.activeClip = 'idle';
     if (this.studioAdapter) {
