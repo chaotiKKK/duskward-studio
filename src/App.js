@@ -9,6 +9,7 @@ import { PlayMixin } from './play.js';
 import * as C from './constants.js';
 import { AdaptiveQuality, QUALITY_LEVELS, detectStartTier } from './quality.js';
 import { buildShareUrl } from './challenge.js';
+import { setupUpdater, handleUpdateClick } from './updates.js';
 const { esc, sleep, LOGO, ICONS, ico, TOOL_DEFS, HERO_CARDS, LEVEL_ROW_DEFS, FX_PRESETS, GIZMO, DEFAULT_LOADING_TEXT } = C;
 
 export class App extends RenderMixin {
@@ -28,6 +29,7 @@ export class App extends RenderMixin {
       playAdapter: null, playActionName: '',
       draft: '', heroDraft: '', toastTimer: 0, forgeSub: DEFAULT_LOADING_TEXT,
       qualityMode: 'auto', qualityTier: 'high', qualityFps: 60, qualityTick: 0,
+      update: { status: 'idle', version: '', percent: 0, url: '' },
     };
     this.studioAdapter = null;
     this.playActionLabel = 'Action';
@@ -43,6 +45,7 @@ export class App extends RenderMixin {
     this.levelWorld.onShardEvent = (type, n, total, time) => this.handleShardEvent(type, n, total, time);
     this.world.setFxConfig(this.state.fx);
     this.bindEvents();
+    setupUpdater(this);
     this.onResize();
     if (window.ResizeObserver) {
       this.ro = new ResizeObserver(() => this.onResize());
@@ -92,6 +95,7 @@ export class App extends RenderMixin {
             <button class="tab-btn" role="tab" data-tab="levels">Levels</button>
             <button class="tab-btn" role="tab" data-tab="play">Play</button>
           </div>
+          <button class="update-pill" id="update-pill" type="button" data-action="update" style="display:none"></button>
           <button class="icon-btn" type="button" data-action="capture" title="Save screenshot (P)" aria-label="Save screenshot">${ico('camera')}</button>
           <button class="icon-btn" type="button" data-action="share" title="Copy share link" aria-label="Copy share link">${ico('link')}</button>
           <button class="icon-btn" type="button" data-action="fullscreen" title="Toggle fullscreen" aria-label="Toggle fullscreen">${ico('expand')}</button>
@@ -180,6 +184,7 @@ export class App extends RenderMixin {
         case 'share': this.copyShareLink(); break;
         case 'daily': this.startDailyChallenge(); break;
         case 'share-daily': this.shareDailyResult(); break;
+        case 'update': handleUpdateClick(this); break;
         case 'surprise': this.surpriseMe(); break;
         case 'fullscreen': this.toggleFullscreen(); break;
         case 'about': this.showToast('Duskward Studio — a procedural creature forge in pure three.js. No model, texture or animation files are loaded.', 4600); break;

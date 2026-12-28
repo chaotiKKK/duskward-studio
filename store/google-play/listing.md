@@ -1,0 +1,86 @@
+# Google Play listing — Duskward Studio 1.0.5
+
+Everything below is ready to paste into Play Console after the app is created.
+The signed Android App Bundle is `release/Duskward.Studio-1.0.5-release.aab`
+(local build output, not committed).
+
+## App details
+
+- **App name:** Duskward Studio
+- **Package name:** com.duskward.studio
+- **Category:** Entertainment (alternative: Art & Design)
+- **Contact:** https://github.com/chaotiKKK/duskward-studio
+
+## Short description (80 characters max)
+
+```
+Prompt a 3D creature, watch it get rigged, then play it in its world.
+```
+
+## Full description
+
+```
+Duskward Studio turns a short prompt into a fully rigged, animated 3D creature — then drops you into its world.
+
+TYPE IT. WATCH IT FORM.
+Describe an animal or a scene, like "a snow leopard with thick winter fur" or "a dragon with dark red wings". Duskward Studio sculpts, rigs, coats and animates it live in front of you, step by step. No downloads, no model files — every mesh, texture and animation is generated in code.
+
+PLAY IT.
+Take your creature down a ruined forest trail. Walk, sprint and use its action move while a chase camera follows. Hunt all 8 glowing rune shards against a live timer.
+
+DAILY CHALLENGE.
+Every day has one fixed creature and level for everyone. Beat your best time and share a result card with your run.
+
+FEATURES
+• Prompt-to-creature forge with a live build replay
+• Real animals, plus hand-coded dragon, robot dog, mantis and butterfly
+• Five level moods: sunset, moonlit, dawn, snow and autumn ruins
+• Rune shard hunt with personal best times and a daily challenge
+• Screenshot export and share links that reopen your build
+• Touch controls made for phones
+• Automatic quality mode keeps play smooth on slower devices
+```
+
+## What's new (release notes for 1.0.5)
+
+```
+• Daily challenge: one creature and level for everyone each day
+• Personal best times for every creature and level
+• Shareable daily result cards
+• Share links now open the hosted web build, with the level preset included
+• In-app update check
+```
+
+## Graphics checklist for Play Console
+
+Upload these before you submit:
+
+- **App icon:** 512 x 512 PNG.
+- **Feature graphic:** 1024 x 500 PNG or JPG.
+- **Phone screenshots:** at least 2 (up to 8), 16:9 or 9:16, minimum 1080 px on the short edge. Take real screenshots from the app: the studio stage, a level view and play mode with the shard hunt.
+- **Tablet screenshots (optional):** 7-inch and 10-inch.
+
+## Play Console forms
+
+- **App access:** no login or account is needed. Choose "All functionality is available without special access".
+- **Ads:** the app contains no ads.
+- **Data safety:** the app has no accounts and no analytics. It stores best times, daily results and recent prompts only on the device. The only network calls are the in-app update check to GitHub (latest release info) and opening shared links.
+- **Privacy policy:** Play Console requires a privacy policy URL for every app. A short page that says the app stores data only on the device and contacts GitHub only for update checks is enough. Host it on GitHub Pages next to the web app.
+- **Content rating:** complete the questionnaire. No violence, no user content, no purchases.
+- **Target audience:** 13+ or "Everyone". No ads, no in-app purchases.
+- **Government apps / financial features / health:** not applicable.
+
+## Upload checklist
+
+1. Create the app in Play Console with package name `com.duskward.studio`.
+2. Go to **Test and release → Production → Create new release**.
+3. Upload `release/Duskward.Studio-1.0.5-release.aab`.
+4. Paste the release notes above under "What's new".
+5. Complete the store listing and forms, then submit for review.
+6. Google Play handles all future updates for Play installs. Keep the same upload key (`.signing/android-release.jks`) for every new bundle.
+
+## Notes
+
+- The bundle is signed with the existing local upload key (`android/keystore.properties`, not committed). Keep that key file and its password safe; Google Play needs the same upload key for future updates.
+- Users who install the APK from GitHub Releases do not get Play updates. In this version they see an update button in the app when a newer GitHub release exists. After the Play listing is live, point them to Play instead.
+- Publishing needs a Google Play developer account and Play Console access. None is configured on this machine, so the upload and review steps must be done in Play Console.
