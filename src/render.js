@@ -1,10 +1,8 @@
-import { StudioWorld } from './studio/StudioWorld.js';
-import { LevelWorld, LEVEL_PRESETS } from './level/LevelWorld.js';
+import { LEVEL_PRESETS } from './level/LevelWorld.js';
 import { parsePrompt, HERO_PROMPT, SUGGESTIONS, levelFromPreset } from './creatures/recipe.js';
-import { createAdapter, clipLabel, fmt } from './creatures/Adapter.js';
-import { buildPlan } from './creatures/plan.js';
+import { clipLabel, fmt } from './creatures/Adapter.js';
 import * as C from './constants.js';
-const { esc, sleep, LOGO, ICONS, ico, TOOL_DEFS, HERO_CARDS, LEVEL_ROW_DEFS, FX_PRESETS, GIZMO, DEFAULT_LOADING_TEXT } = C;
+const { esc, ico, TOOL_DEFS, LEVEL_ROW_DEFS, DEFAULT_LOADING_TEXT } = C;
 
 export class RenderMixin {
   renderAll() {

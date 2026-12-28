@@ -4,6 +4,8 @@ import { parsePrompt, HERO_PROMPT, SUGGESTIONS, levelFromPreset } from './creatu
 import { createAdapter, clipLabel, fmt } from './creatures/Adapter.js';
 import { buildPlan } from './creatures/plan.js';
 import { RenderMixin } from './render.js';
+import { FlowMixin } from './flow.js';
+import { PlayMixin } from './play.js';
 import * as C from './constants.js';
 const { esc, sleep, LOGO, ICONS, ico, TOOL_DEFS, HERO_CARDS, LEVEL_ROW_DEFS, FX_PRESETS, GIZMO, DEFAULT_LOADING_TEXT } = C;
 
@@ -248,251 +250,6 @@ export class App extends RenderMixin {
   }
 
   // ------------------------------------------------------------------ flow: prompts / builds
-  async submitPrompt(text) {
-    const s = this.state;
-    const prompt = String(text || '').trim();
-    if (!prompt) return;
-    if (s.building) { this.showToast('Still forging the last one — one moment.'); return; }
-    if (s.playLoading) return;
-    if (s.tab === 'play') await this.exitPlay();
-    const rec = parsePrompt(prompt);
-    if (rec.kind === 'level') {
-      s.draft = ''; s.heroDraft = '';
-      await this.buildLevelFromPrompt(rec);
-      return;
-    }
-    s.heroDraft = '';
-    await this.buildCreature(rec);
-  }
-
-  onBuildProgress(m) {
-    const key = typeof m === 'string' ? m : (m && (m.stage || m.phase || m.label || m.message)) || '';
-    const k = String(key).toLowerCase();
-    let text = null;
-    if (/mesh|sdf|volume|sculpt/.test(k)) text = 'Sculpting the signed-distance volume…';
-    else if (/weight|skin|bind/.test(k)) text = 'Binding dual-quaternion skin weights…';
-    else if (/coat|fur|feather|scale|cover|shell/.test(k)) text = 'Weaving the procedural coat, shell by shell…';
-    else if (/rig|bone|skelet/.test(k)) text = 'Assembling the articulated skeleton…';
-    else if (/finish|ready|done|complete/.test(k)) text = 'Finishing the coat and checking the rig…';
-    if (!text) return;
-    this.state.forgeSub = text;
-    for (const id of ['forge-sub', 'loading-sub']) {
-      const el = this.root.querySelector('#' + id);
-      if (el) el.textContent = text;
-    }
-  }
-
-  async buildCreature(rec) {
-    const s = this.state;
-    s.empty = false; s.draft = ''; s.tab = 'model'; s.view = 'studio';
-    s.recipe = rec; s.creatureRecipe = rec;
-    s.building = true; s.buildLabel = rec.name; s.forgeSub = DEFAULT_LOADING_TEXT;
-    s.adapter = null; s.plan = null; s.activeClip = 'idle'; s.clipReturn = 0;
-    s.replay = { active: false, t: 0, stageIdx: -1, rows: 0, total: 0 };
-    s.toolbar = { skeleton: false, weights: false };
-    if (this.studioAdapter) {
-      this.world.detachAdapter(this.studioAdapter);
-      this.studioAdapter.dispose();
-      this.studioAdapter = null;
-    }
-    this.world.setAdapter(null);
-    this.world.setFxTab(false);
-    this.renderAll();
-
-    const t0 = performance.now();
-    let adapter;
-    try {
-      adapter = await createAdapter(rec, { worker: true, onProgress: (m) => this.onBuildProgress(m) });
-    } catch (err) {
-      console.error('[build] failed', err);
-      if (s.recipe === rec) {
-        s.building = false;
-        this.renderAll();
-        this.showToast('Build failed: ' + esc(err.message || String(err)));
-      }
-      return;
-    }
-    const elapsed = performance.now() - t0;
-    if (elapsed < 320) await sleep(320 - elapsed);
-    if (s.recipe !== rec) { adapter.dispose(); return; }
-
-    this.studioAdapter = adapter;
-    s.adapter = adapter; s.plan = buildPlan(adapter);
-    s.building = false; s.lastBuildMs = elapsed; s.forgeSub = DEFAULT_LOADING_TEXT;
-    s.toolbar = { skeleton: false, weights: false };
-    this.world.setAdapter(adapter);
-    this.world.setFxTab(s.tab === 'effects');
-    this.renderAll();
-    this.startReplay(0);
-    if (rec.fallback) {
-      this.showToast(`No exact match in the bestiary — forged the closest relative: <b>${esc(rec.name)}</b>`);
-    }
-  }
-
-  async buildLevelFromPrompt(rec) {
-    const s = this.state;
-    s.empty = false; s.draft = ''; s.heroDraft = '';
-    s.tab = 'levels'; s.view = 'levels';
-    s.levelPreset = rec.preset; s.levelRecipe = rec;
-    this.world.setFxTab(false);
-    this.levelWorld.build(rec.preset);
-    this.startLevelReveal();
-    this.renderAll();
-    this.showToast(`Level forged — <b>${esc(rec.name)}</b>. Enter play to walk the path.`);
-  }
-
-  // ------------------------------------------------------------------ flow: tabs / modes
-  async setTab(tab) {
-    const s = this.state;
-    if (s.building && (tab === 'play' || tab === 'levels')) { this.showToast('Still forging — one moment.'); return; }
-    if (s.tab === tab) {
-      if (tab === 'play' && s.view !== 'play' && !s.playAdapter && !s.playLoading) await this.enterPlay();
-      return;
-    }
-    if (s.playLoading && tab !== 'play') return;
-    const wasPlay = s.tab === 'play';
-    if (wasPlay && tab !== 'play') await this.exitPlay();
-    if (tab === 'levels' || tab === 'play') this.settleStudio();
-    s.tab = tab;
-    if (tab === 'levels') {
-      this.world.setFxTab(false);
-      this.ensureLevel();
-      this.startLevelReveal();
-      this.renderAll();
-    } else if (tab === 'play') {
-      this.world.setFxTab(false);
-      this.ensureLevel();
-      s.view = 'levels';
-      this.renderAll();
-      await this.enterPlay();
-    } else {
-      s.view = 'studio';
-      this.world.setFxTab(tab === 'effects');
-      if (tab === 'effects') this.world.setFxConfig(s.fx);
-      this.renderAll();
-    }
-  }
-
-  settleStudio() {
-    const s = this.state;
-    if (s.replay.active && s.adapter) {
-      s.replay.active = false;
-      s.toolbar = { skeleton: false, weights: false };
-      this.applyFinalView();
-      s.activeClip = 'idle'; s.clipReturn = 0;
-      s.adapter.setClip('idle', { heading: 0 });
-    }
-    s.clipReturn = 0;
-  }
-
-  ensureLevel() {
-    const s = this.state;
-    if (!s.levelRecipe) s.levelRecipe = levelFromPreset(s.levelPreset);
-    if (this.levelWorld.presetId !== s.levelPreset) this.levelWorld.build(s.levelPreset);
-  }
-
-  startLevelReveal() {
-    const s = this.state;
-    s.levelReveal = 0; s.levelRevealing = true; s.levelRevealT = 0;
-  }
-
-  async setLevelPreset(preset) {
-    const s = this.state;
-    if (s.playLoading) return;
-    if (s.tab === 'play') await this.exitPlay();
-    s.empty = false; s.tab = 'levels'; s.view = 'levels';
-    s.levelPreset = preset; s.levelRecipe = levelFromPreset(preset);
-    this.world.setFxTab(false);
-    this.levelWorld.build(preset);
-    this.startLevelReveal();
-    this.renderAll();
-  }
-
-  async enterPlay() {
-    const s = this.state;
-    if (s.playLoading) return;
-    if (s.playAdapter) { s.view = 'play'; this.renderAll(); return; }
-    const rec = s.creatureRecipe || parsePrompt(HERO_PROMPT);
-    s.creatureRecipe = rec;
-    this.ensureLevel();
-    s.playLoading = true; s.buildLabel = rec.name; s.forgeSub = 'Binding the playable rig to the level…';
-    s.view = 'levels';
-    this.renderAll();
-    const swimmer = rec.source === 'library' && (rec.species === 'fish' || rec.species === 'shark');
-    const water = swimmer ? (x, z) => (Math.hypot(x - POND.x, z - POND.z) < POND.r ? POND.waterY : null) : null;
-    let adapter;
-    try {
-      adapter = await createAdapter(rec, { worker: true, water, onProgress: (m) => this.onBuildProgress(m) });
-    } catch (err) {
-      console.error('[play] failed', err);
-      s.playLoading = false;
-      s.view = 'levels';
-      this.renderAll();
-      this.showToast('Could not prepare play mode: ' + esc(err.message || String(err)));
-      return;
-    }
-    if (s.tab !== 'play') { adapter.dispose(); s.playLoading = false; return; }
-    s.playAdapter = adapter; s.playLoading = false; s.view = 'play';
-    s.playActionName = '';
-    this.levelWorld.setPlayCreature(adapter);
-    this.renderAll();
-    this.showToast(`Use <b>W A S D</b> to move, <b>Shift</b> to sprint, <b>Space</b> for an action — <b>Esc</b> to exit.`, 4600);
-  }
-
-  async exitPlay() {
-    const s = this.state;
-    this.releaseKeys();
-    if (s.playAdapter) {
-      this.levelWorld.clearPlayCreature();
-      s.playAdapter.dispose();
-      s.playAdapter = null;
-    }
-    s.playLoading = false; s.playActionName = '';
-    s.view = 'studio';
-  }
-
-  restartPlay() {
-    const s = this.state;
-    if (!s.playAdapter) return;
-    s.playActionName = '';
-    this.levelWorld.setPlayCreature(s.playAdapter);
-    this.showToast('Back to the trailhead.');
-  }
-
-  doPlayAction() {
-    const s = this.state;
-    if (!s.playAdapter) return;
-    if (this.levelWorld.actionTimer > 0) return;
-    const name = this.levelWorld.triggerAction();
-    if (name) s.playActionName = name;
-  }
-
-  goEmpty() {
-    const s = this.state;
-    if (s.building || s.playLoading) return;
-    this.releaseKeys();
-    if (s.tab === 'play') { this.exitPlay(); }
-    s.empty = true; s.draft = ''; s.heroDraft = '';
-    s.tab = 'model'; s.view = 'studio'; s.levelRevealing = false;
-    s.replay = { active: false, t: 0, stageIdx: -1, rows: 0, total: 0 };
-    s.clipReturn = 0; s.activeClip = 'idle';
-    if (this.studioAdapter) {
-      this.world.detachAdapter(this.studioAdapter);
-      this.studioAdapter.dispose();
-      this.studioAdapter = null;
-    }
-    s.adapter = null; s.plan = null; s.recipe = null; s.levelRecipe = null;
-    s.toolbar = { skeleton: false, weights: false };
-    this.world.setAdapter(null);
-    this.world.setFxTab(false);
-    this.world.setLit(true); this.world.setLight(true);
-    this.world.setCinemaCss(false);
-    this.renderAll();
-    const hi = this.$('#hero-input');
-    if (hi) { hi.value = ''; setTimeout(() => hi.focus(), 60); }
-  }
-
-  // ------------------------------------------------------------------ replay
   replayFromCurrent() {
     const s = this.state;
     if (s.empty) { this.showToast('Type a prompt first — or pick one of the ideas.'); return; }
@@ -690,6 +447,12 @@ export class App extends RenderMixin {
   }
 
   // ------------------------------------------------------------------ rendering: shell
+}
+
+for (const Mixin of [FlowMixin, PlayMixin]) {
+  for (const name of Object.getOwnPropertyNames(Mixin.prototype)) {
+    if (name !== 'constructor') App.prototype[name] = Mixin.prototype[name];
+  }
 }
 
 export default App;
