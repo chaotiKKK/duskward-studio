@@ -48,17 +48,7 @@ export const MOODS = [
   },
 ];
 
-// Default action priority when no mood clip applies (Play mode Space key).
-export const ACTION_PREFERENCE = ['attack', 'fire', 'strike', 'roar', 'shriek', 'beam', 'wave', 'scan', 'flutter', 'bark', 'buffet', 'spin', 'rest', 'psi', 'threat', 'display', 'clean'];
-
-export function pickActionClip(clips) {
-  const list = clips || [];
-  for (const id of ACTION_PREFERENCE) {
-    const c = list.find((x) => x.kind === 'action' && x.id === id);
-    if (c) return c;
-  }
-  return list.find((x) => x.kind === 'action') || null;
-}
+export { ACTION_PREFERENCE, pickActionClip } from './clips.js';
 
 export function detectMood(text) {
   const t = String(text || '').toLowerCase();

@@ -61,9 +61,18 @@ const cases = [
   ['an ant lion', 'spider', 'Antlion'],
   ['a bat-eared fox', 'fox', 'Bat-eared fox'],
   ['a camel spider', 'spider', 'Camel spider'],
+  ['an elephant shrew', 'rat', 'Elephant shrew'],
+  ['a dung beetle', 'spider', 'Dung beetle'],
+  ['a jewel beetle', 'spider', 'Jewel beetle'],
+  ['a click beetle', 'spider', 'Click beetle'],
+  ['a hercules beetle', 'spider', 'Hercules beetle'],
+  ['a scarlet beetle', 'spider', 'Scarlet beetle'],
+  ['a robo dog', 'robot', 'Rusty robot dog'],
+  ['a cyber dog', 'robot', 'Rusty robot dog'],
   ['a seal point cat', 'cat', 'Seal point cat'],
   ['a siamese cat', 'cat', 'Seal point cat'],
   ['a siamese kitten', 'cat', 'Seal point kitten'],
+  ['a white seal point cat', 'cat', 'Seal point cat'],
   // sloth bear must stay a bear, not a sloth
   ['a sloth bear', 'bear', 'Sloth bear'],
   // relatives keep honest names and approximation flags
@@ -85,8 +94,12 @@ for (const [prompt, species, name] of cases) {
   });
 }
 
+test('colorpoint keeps its grey coat even with white in the prompt', () => {
+  assert.equal(parsePrompt('a white seal point cat').options.variant, 'grey');
+});
+
 test('relative reskins are flagged as approximations', () => {
-  for (const prompt of ['an elephant', 'a capybara', 'a kangaroo', 'an elephant beetle', 'an ant lion', 'a bat-eared fox', 'a camel spider', 'a turtle']) {
+  for (const prompt of ['an elephant', 'a capybara', 'a kangaroo', 'an elephant beetle', 'an ant lion', 'a bat-eared fox', 'a camel spider', 'a turtle', 'an elephant shrew', 'a dung beetle']) {
     const rec = parsePrompt(prompt);
     assert.equal(rec.approximate, true, prompt);
     assert.equal(typeof rec.approximateSpecies, 'string', prompt);

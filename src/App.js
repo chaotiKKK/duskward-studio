@@ -2,6 +2,7 @@ import { StudioWorld } from './studio/StudioWorld.js';
 import { LevelWorld, LEVEL_PRESETS, POND } from './level/LevelWorld.js';
 import { parsePrompt, HERO_PROMPT, SUGGESTIONS, levelFromPreset } from './creatures/recipe.js';
 import { createAdapter, clipLabel, fmt } from './creatures/Adapter.js';
+import { idleClipId, pickActionClip } from './creatures/clips.js';
 import { buildPlan } from './creatures/plan.js';
 import { RenderMixin } from './render.js';
 import { FlowMixin } from './flow.js';
@@ -374,7 +375,7 @@ export class App extends RenderMixin {
     for (let i = 0; i < idx; i++) before += stages[i].dur;
     const total = stages.reduce((a, x) => a + x.dur, 0);
     s.replay = { active: true, t: before, stageIdx: -1, rows: idx > 0 ? stages[idx - 1].reveal : 0, total };
-    s.activeClip = 'idle'; s.clipReturn = 0;
+    s.activeClip = idleClipId(s.adapter.clips); s.clipReturn = 0;
     this.world.setAdapter(s.adapter);
     this.world.setFxConfig(s.fx);
     s.adapter.idleForStudio();
@@ -401,10 +402,11 @@ export class App extends RenderMixin {
     s.replay.active = false;
     s.replay.rows = s.plan.rows.length;
     s.replay.stageIdx = s.plan.stages.length - 1;
-    s.activeClip = 'idle'; s.clipReturn = 0;
+    const idle = idleClipId(s.adapter.clips);
+    s.activeClip = idle; s.clipReturn = 0;
     s.toolbar = { skeleton: false, weights: false };
     this.applyFinalView();
-    s.adapter.setClip('idle', { heading: 0 });
+    s.adapter.setClip(idle, { heading: 0 });
     if (s.recipe) {
       const moodAction = pickMoodAction(s.adapter, s.recipe);
       if (moodAction) {
@@ -449,7 +451,7 @@ export class App extends RenderMixin {
       if (p && p.then) {
         p.then((res) => {
           if (res === 'done' && this.state.activeClip === id && !this.state.replay.active && this.state.adapter === s.adapter) {
-            this.selectClip('idle');
+            this.selectClip(idleClipId(s.adapter.clips));
           }
         }).catch(() => {});
       }
@@ -699,7 +701,7 @@ export class App extends RenderMixin {
     if (s.replay.active) this.updateReplay(uiDt);
     if (s.clipReturn > 0 && !s.replay.active && s.adapter) {
       s.clipReturn -= uiDt;
-      if (s.clipReturn <= 0) { s.clipReturn = 0; this.selectClip('idle'); }
+      if (s.clipReturn <= 0) { s.clipReturn = 0; this.selectClip(idleClipId(s.adapter.clips)); }
     }
 
     if (s.levelRevealing) {

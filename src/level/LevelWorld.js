@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import * as U from '../creatures/custom/utils.js';
 import { DEFAULT_QUALITY } from '../quality.js';
-import { pickMoodAction, pickActionClip } from '../creatures/moods.js';
+import { pickMoodAction } from '../creatures/moods.js';
+import { pickActionClip, idleClipId, clipDuration } from '../creatures/clips.js';
 
 export const LEVEL_PRESETS = {
   sunset: {
@@ -792,9 +793,10 @@ export class LevelWorld {
     pl.maxSpeed = swimmer ? Math.min(2.6, fastest * 0.8) : Math.min(3.4, Math.max(1.9, fastest * 0.85));
     pl.radius = info.radius;
     this.actionTimer = 0;
-    this.currentMoveClip = 'idle';
+    const idleId = idleClipId(adapter.clips);
+    this.currentMoveClip = idleId;
     adapter.idleForStudio();
-    if (!swimmer) adapter.setClip('idle');
+    if (!swimmer) adapter.setClip(idleId);
     this.chaseDist = THREE.MathUtils.clamp(2.4 + info.radius * 1.1, 2.4, 5.4);
     this.chaseHeight = THREE.MathUtils.clamp(1.05 + info.radius * 0.8, 1.25, 3.4);
     const f = this.forward(pl.heading);
@@ -823,7 +825,7 @@ export class LevelWorld {
     if (moodClip) {
       if (a.kind === 'custom') {
         const c = a.clips.find((x) => x.id === moodClip);
-        if (c) { a.playAction(c.id); this.currentMoveClip = c.id; this.actionTimer = 1.75; return c.id; }
+        if (c) { a.playAction(c.id); this.currentMoveClip = c.id; this.actionTimer = c.duration || 1.75; return c.id; }
       } else {
         a.playAction(moodClip);
         this.actionTimer = ['sleep', 'lie', 'loaf', 'sit'].includes(moodClip) ? 4.0 : 1.75;
@@ -832,20 +834,20 @@ export class LevelWorld {
     }
     if (a.kind === 'custom') {
       const c = pickActionClip(a.clips);
-      if (c) { name = c.id; a.playAction(c.id); this.currentMoveClip = c.id; }
+      if (c) { name = c.id; a.playAction(c.id); this.currentMoveClip = c.id; this.actionTimer = clipDuration(a.clips, c.id, 1.75); }
     } else {
       const acts = a.animal.actions;
       const c = a.clips.find((x) => x.kind === 'action' && x.action === 'attack') || a.clips.find((x) => x.kind === 'action');
       if (c) { name = c.action; a.playAction(c.action); }
       else if (acts.includes('jump')) { name = 'jump'; a.playAction('jump'); }
     }
-    if (name) this.actionTimer = 1.75;
+    if (name && a.kind !== 'custom') this.actionTimer = 1.75;
     return name;
   }
 
   pickMoveClip(adapter, speed) {
     const moves = adapter.clips.filter((c) => c.kind === 'move');
-    if (!moves.length || speed < 0.08) return 'idle';
+    if (!moves.length || speed < 0.08) return idleClipId(adapter.clips);
     if (adapter.kind === 'custom') {
       // custom creatures: pick the fastest gait the current speed can carry
       const sorted = [...moves].sort((x, y) => (x.speed || 1) - (y.speed || 1));

@@ -187,8 +187,8 @@ export class CustomCreature {
     for (const g of this.fxGroups) g.visible = on;
   }
 
-  setClip(id) {
-    if (this.currentClip === id && id !== 'action') return;
+  setClip(id, { restart = false } = {}) {
+    if (this.currentClip === id && !restart) return;
     this.currentClip = id;
     this.clipTime = 0;
     this.onClipStart?.(id);

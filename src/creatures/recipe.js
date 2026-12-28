@@ -335,8 +335,14 @@ const RULES = [
       if (W('(?:rhino|rhinoceros)\\s*beetle').test(p)) return mk('spider', 'Rhinoceros beetle', 'Dynastinae', 'tarantula', { size: 0.7, legK: 0.58, abdK: 1.9, coatWarmth: -0.1 }, 'A large beetle built on the spider rig with six legs and a glossy rounded body.');
       if (W('stag\\s*beetle').test(p)) return mk('spider', 'Stag beetle', 'Lucanidae', 'tarantula', { size: 0.58, legK: 0.6, abdK: 1.8, coatWarmth: -0.2 }, 'A beetle built on the spider rig with six legs and large jaw-like mandibles.');
       if (W('tiger\\s*beetle').test(p)) return mk('spider', 'Tiger beetle', 'Cicindelidae', 'tarantula', { size: 0.36, legK: 0.7, abdK: 1.6, coatWarmth: 0.7 }, 'A fast ground beetle built on the spider rig with six legs and long running limbs.');
+      if (W('hercules\\s*beetle').test(p)) return mk('spider', 'Hercules beetle', 'Dynastes hercules', 'tarantula', { size: 0.9, legK: 0.55, abdK: 2.0, coatWarmth: 0.45 }, 'A very large horned beetle built on the spider rig with six legs and a broad rounded body.');
+      if (W('dung\\s*beetle').test(p)) return mk('spider', 'Dung beetle', 'Scarabaeinae', 'tarantula', { size: 0.4, legK: 0.65, abdK: 1.8, coatWarmth: -0.2 }, 'A sturdy beetle built on the spider rig with six legs and a rounded body.');
+      if (W('jewel\\s*beetle').test(p)) return mk('spider', 'Jewel beetle', 'Buprestidae', 'tarantula', { size: 0.38, legK: 0.62, abdK: 1.75, coatWarmth: 0.35 }, 'A slim beetle built on the spider rig with six legs and a glossy rounded body.');
+      if (W('click\\s*beetle').test(p)) return mk('spider', 'Click beetle', 'Elateridae', 'tarantula', { size: 0.34, legK: 0.64, abdK: 2.0, coatWarmth: 0.1 }, 'A long-bodied beetle built on the spider rig with six legs and a rounded body.');
+      if (W('scarlet\\s*beetle').test(p)) return mk('spider', 'Scarlet beetle', 'Scarabaeidae', 'tarantula', { size: 0.36, legK: 0.62, abdK: 1.8, coatWarmth: 1.1 }, 'A bright beetle built on the spider rig with six legs and a rounded body.');
       if (W('bat[-\\s]?eared\\s*fox').test(p)) return mk('fox', 'Bat-eared fox', 'Otocyon megalotis', 'silver', { size: 0.72, ear: 1.55, tailBrush: 0.85, coatWarmth: 0.4 }, 'A small fox built on the fox rig with very large ears and a grizzled coat.');
       if (W('elephant\\s*seal').test(p)) return mk('shark', 'Elephant seal', 'Mirounga', 'blacktip', { size: 0.95, girthK: 1.35 }, 'A large sea creature built on the shark rig with a heavy body and a gentle swim.');
+      if (W('elephant\\s*shrew').test(p)) return mk('rat', 'Elephant shrew', 'Macroscelididae', 'agouti', { size: 1.1, tail: 1.15, tailThick: 0.8, ear: 0.75, muzzle: 1.25, coatWarmth: 0.35 }, 'A small insect hunter built on the rat rig with a long flexible snout and quick feet.');
       if (W('elephant|mammoth|mastodon').test(p)) {
         if (W('mammoth').test(p)) return mk('cow', 'Woolly mammoth', 'Mammuthus primigenius', 'highland', { size: 1.9 }, 'A giant shaggy relative of the elephant built on the highland cow rig with a long coat and heavy build.');
         return mk('cow', 'Elephant', 'Elephantidae', 'angus', { size: 1.9, horns: null, udder: 0 }, 'A huge grazer built on the cattle rig with a heavy body, thick legs and a slow walk — an approximation with no trunk or tusks.');
@@ -470,7 +476,8 @@ const RULES = [
       const kitten = W('kitten|kit|baby|tiny').test(p);
       const colorpoint = W('seal\\s*point|colorpoint|colourpoint|siamese|tonkinese').test(p);
       let variant = colorpoint ? 'grey' : null;
-      if (W('grey|gray|silver|blue\\s*(cat|russian)|blue\\s*point').test(p)) variant = 'grey';
+      if (colorpoint) { /* keep grey colorpoint coat */ }
+      else if (W('grey|gray|silver|blue\\s*(cat|russian)|blue\\s*point').test(p)) variant = 'grey';
       else if (W('tuxedo|suit').test(p)) variant = 'tuxedo';
       else if (W('calico|tortie|tortoiseshell').test(p)) variant = 'calico';
       else if (W('ginger|orange|red|marmalade|cream|gold|golden|yellow|sandy').test(p)) variant = 'ginger';
@@ -1083,7 +1090,7 @@ export function parsePrompt(rawPrompt) {
   if (W('butterfly|moth|monarch|dragonfly|firefly|lightning\\s*bug|honey\\s*bee|honeybee|bumblebee|bee|wasp|hornet').test(p)) return applyTraits(customRecipe('butterfly', prompt, p, hash), p);
   if (W('ufo|flying\\s*saucer|flying\\s*disc|saucer|starship|space\\s*ship|spaceship|spacecraft|mothership|mother\\s*ship|star\\s*cruiser|flagship\\s*saucer|hover\\s*saucer|drone|quadcopter').test(p)) return applyTraits(customRecipe('ufo', prompt, p, hash), p);
   if (W('alien|xenomorph|martian|extraterrestrial|space\\s*creature|star\\s*beast|cosmic\\s*creature|space\\s*invader|invader|grey\\s*alien|gray\\s*alien').test(p)) return applyTraits(customRecipe('alien', prompt, p, hash), p);
-  if (W('robot\\s*dog|robot\\s*hound|robot\\s*puppy|robot\\s*wolf|robot\\s*cat|robo-?dog|cyber\\s*hound|mech\\s*hound|clockwork\\s*hound|robot\\s*pet').test(p)) return applyTraits(customRecipe('robot', prompt, p, hash), p);
+  if (W('robot\\s*dog|robot\\s*hound|robot\\s*puppy|robot\\s*wolf|robot\\s*cat|robo[-\\s]?dog|robo[-\\s]?puppy|cyber\\s*hound|cyber\\s*dog|mech\\s*hound|mech\\s*dog|clockwork\\s*hound|robot\\s*pet').test(p)) return applyTraits(customRecipe('robot', prompt, p, hash), p);
   if (W('robot|robotic|mech|mecha|android|gynoid|fembot|droid|automaton|clockwork|bot|cyborg|humanoid|machine\\s*man|man\\s*machine').test(p)) return applyTraits(customRecipe('android', prompt, p, hash), p);
 
   // 3) library species and close relatives

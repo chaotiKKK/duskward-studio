@@ -5,6 +5,7 @@ import * as C from './constants.js';
 import { QUALITY_LEVELS } from './quality.js';
 import { getDailyChallenge, getDailyResult, getBest, formatDailyDate } from './challenge.js';
 import { pickMoodAction } from './creatures/moods.js';
+import { idleClipId, pickActionClip } from './creatures/clips.js';
 const { esc, ico, TOOL_DEFS, LEVEL_ROW_DEFS, DEFAULT_LOADING_TEXT } = C;
 
 export class RenderMixin {
@@ -527,9 +528,9 @@ export class RenderMixin {
       return { id: moodClip, label: c ? c.label : clipLabel(moodClip) };
     }
     if (a.kind === 'custom') {
-      const pref = ['attack', 'fire', 'strike', 'flutter', 'buffet'];
-      for (const id of pref) { const c = a.clipMap.get(id); if (c) return { id, label: c.label }; }
-      return { id: 'idle', label: 'Action' };
+      const c = pickActionClip(a.clips);
+      if (c) return { id: c.id, label: c.label || clipLabel(c.id) };
+      return { id: idleClipId(a.clips), label: 'Action' };
     }
     const c = a.clips.find((x) => x.kind === 'action' && x.action === 'attack') || a.clips.find((x) => x.kind === 'action');
     if (c) return { id: c.action, label: c.label };

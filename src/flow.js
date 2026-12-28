@@ -2,6 +2,7 @@ import * as C from './constants.js';
 const { esc, sleep, DEFAULT_LOADING_TEXT } = C;
 import { parsePrompt, levelFromPreset } from './creatures/recipe.js';
 import { createAdapter } from './creatures/Adapter.js';
+import { idleClipId } from './creatures/clips.js';
 import { buildPlan } from './creatures/plan.js';
 
 export class FlowMixin {
@@ -150,8 +151,9 @@ export class FlowMixin {
       s.replay.active = false;
       s.toolbar = { skeleton: false, weights: false };
       this.applyFinalView();
-      s.activeClip = 'idle'; s.clipReturn = 0;
-      s.adapter.setClip('idle', { heading: 0 });
+      const idle = idleClipId(s.adapter.clips);
+      s.activeClip = idle; s.clipReturn = 0;
+      s.adapter.setClip(idle, { heading: 0 });
     }
     s.clipReturn = 0;
   }

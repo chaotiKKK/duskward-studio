@@ -6,6 +6,7 @@ import { Butterfly } from './custom/Butterfly.js';
 import { Android } from './custom/Android.js';
 import { Alien } from './custom/Alien.js';
 import { Ufo } from './custom/Ufo.js';
+import { idleClipId } from './clips.js';
 
 const CUSTOM_CLASSES = { dragon: Dragon, robot: RobotDog, mantis: Mantis, butterfly: Butterfly, android: Android, alien: Alien, ufo: Ufo };
 
@@ -81,6 +82,7 @@ export class Adapter {
       this.group.add(c.root);
       this.clips = c.clips.map((cl) => ({ ...cl }));
       c.clips.forEach((cl) => this.clipMap.set(cl.id, cl));
+      this.currentClip = idleClipId(this.clips);
       this.info = {
         radius: c.info.radius, center: c.info.center.clone(), camAz: c.info.camAz ?? 0.62, camEl: c.info.camEl ?? 0.26,
         flyY: c.info.flyY || 0, bbox: c.info.bbox || null,
@@ -294,7 +296,7 @@ export class Adapter {
     if (this.kind === 'custom') {
       const c = this.clipMap.get(id);
       if (!c) return null;
-      this.creature.setClip(id);
+      this.creature.setClip(id, { restart: c.kind === 'action' });
       return c;
     }
     const a = this.animal;
@@ -330,7 +332,8 @@ export class Adapter {
     if (this.kind === 'library') {
       return this.animal.play(name);
     }
-    if (this.clipMap.has(name)) { this.creature.setClip(name); this.clock = 0; }
+    const c = this.clipMap.get(name);
+    if (c) { this.creature.setClip(name, { restart: true }); this.currentClip = name; this.clock = 0; }
     return Promise.resolve('done');
   }
 
@@ -354,7 +357,10 @@ export class Adapter {
       this.animal.stopAction(); this.animal.stop();
       this.treadmill = false; this.group.position.set(0, 0, 0);
     } else {
-      this.creature.setClip('idle');
+      const idle = idleClipId(this.clips);
+      this.creature.setClip(idle, { restart: true });
+      this.currentClip = idle;
+      return idle;
     }
     this.currentClip = 'idle';
   }

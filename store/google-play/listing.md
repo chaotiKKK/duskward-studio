@@ -1,7 +1,7 @@
-# Google Play listing — Duskward Studio 1.0.8
+# Google Play listing — Duskward Studio 1.0.9
 
 Everything below is ready to paste into Play Console after the app is created.
-The signed Android App Bundle is `release/Duskward.Studio-1.0.8-release.aab`
+The signed Android App Bundle is `release/Duskward.Studio-1.0.9-release.aab`
 (local build output, not committed).
 
 ## App details
@@ -46,6 +46,18 @@ FEATURES
 • Automatic quality mode keeps play smooth on slower devices
 ```
 
+## What's new (release notes for 1.0.9)
+
+```
+• Fixed the flying saucer idle: it now returns to Hover after actions in the studio and in Play mode
+• Play mode actions now play for the full clip length instead of being cut off
+• HUD action button and Space hint now show the creature's real action name, including Beam, Shriek and Wave
+• Space can replay an action during Play mode
+• Fixed more prompt compounds: elephant shrew, dung/jewel/click/hercules/scarlet beetle, robo dog, cyber dog, white seal point cat
+• Robot dog and mantis plan text now follows the chosen palette
+• Web workflow now runs tests before the build
+```
+
 ## What's new (release notes for 1.0.8)
 
 ```
@@ -82,7 +94,7 @@ Upload these before you submit:
 
 1. Create the app in Play Console with package name `com.duskward.studio`.
 2. Go to **Test and release → Production → Create new release**.
-3. Upload `release/Duskward.Studio-1.0.8-release.aab`.
+3. Upload `release/Duskward.Studio-1.0.9-release.aab`.
 4. Paste the release notes above under "What's new".
 5. Complete the store listing and forms, then submit for review.
 6. Google Play handles all future updates for Play installs. Keep the same upload key (`.signing/android-release.jks`) for every new bundle.

@@ -121,7 +121,7 @@ function customRowsFor(custom, adapter) {
         { label: 'Measurements', value: `${(info.lengthCm / 100).toFixed(1)} m long`, detail: `${(info.heightCm / 100).toFixed(1)} m tall with antennae` },
         { label: 'Rigging', value: `${stats.joints} joints`, detail: 'Neck, jaw, tail, 4 × 4 leg' },
         { label: 'Wireframe', value: `${tris} tris`, detail: 'All parts generated in code' },
-        { label: 'Chassis', value: 'Riveted hull', detail: 'Rusted metal panels' },
+        { label: 'Chassis', value: 'Riveted hull', detail: adapter.recipe.palette === 'rust' ? 'Rusted metal panels' : 'Painted armour panels' },
         { label: 'Actuators', value: 'Hydraulic pistons', detail: 'Brass sleeves · chrome rods' },
         { label: 'Plating', value: 'Armour plates', detail: 'Hand-placed rivets & vents' },
         { label: 'Finish', value: `${stats.parts} parts`, detail: 'Glowing lenses & status bar' },
@@ -136,7 +136,7 @@ function customRowsFor(custom, adapter) {
         { id: 'finish', label: 'Finish', rep: 'final', dur: 0.5, reveal: 7 },
         { id: 'motion', label: 'Motion', rep: 'final', dur: 0.55, reveal: 8 },
       ],
-      summary: `A clockwork hound assembled from ${stats.parts} hand-coded parts — riveted plates, brass hydraulics and glowing lens eyes. ${stats.joints} joints, ${tris} triangles, ${adapter.clips.length} clips with steam exhaust, a sparking attack and a barking alert.`,
+      summary: `${withArticle(adapter.recipe.name)} assembled from ${stats.parts} hand-coded parts — riveted plates, brass hydraulics and glowing lens eyes. ${stats.joints} joints, ${tris} triangles, ${adapter.clips.length} clips with steam exhaust, a sparking attack and a barking alert.`,
     };
   }
   if (custom === 'mantis') {
@@ -145,7 +145,7 @@ function customRowsFor(custom, adapter) {
         { label: 'Measurements', value: `${(info.heightCm / 100).toFixed(1)} m tall`, detail: 'Including antennae' },
         { label: 'Skeleton', value: `${stats.joints} joints`, detail: 'Head, neck, wings, 2 + 4 legs' },
         { label: 'Wireframe', value: `${tris} tris`, detail: 'All parts generated in code' },
-        { label: 'Exoskeleton', value: 'Clearcoat shell', detail: 'Jade-green chitin layers' },
+        { label: 'Exoskeleton', value: 'Clearcoat shell', detail: 'Glossy chitin layers' },
         { label: 'Forelegs', value: 'Raptorial spines', detail: '16 razor spines per strike' },
         { label: 'Wing cases', value: 'Leaf veins', detail: 'Painted canvas wing texture' },
         { label: 'Details', value: 'Compound eyes', detail: 'Amber eyes · ocelli · antennae' },
