@@ -158,6 +158,7 @@ export class App extends RenderMixin {
         case 'enter-play': this.enterPlay(); break;
         case 'play-action': this.doPlayAction(); break;
         case 'exit-play': this.setTab('model'); break;
+        case 'restart-play': this.restartPlay(); break;
         case 'fullscreen': this.toggleFullscreen(); break;
         case 'about': this.showToast('Duskward Studio — a procedural creature forge in pure three.js. No model, texture or animation files are loaded.', 4600); break;
         default: break;
@@ -198,6 +199,67 @@ export class App extends RenderMixin {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('resize', this.onResize);
+
+    // pointer controls for play mode (mouse + touch)
+    const activePointers = new Map();
+    const releaseSprintIfNone = () => {
+      if (![...activePointers.values()].some((v) => v.kind === 'sprint')) this.levelWorld.setKey('sprint', false);
+    };
+    this.root.addEventListener('pointerdown', (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('[data-touch-key],[data-touch-sprint],[data-touch-action],[data-touch-restart]') : null;
+      if (!btn) return;
+      // only handle primary button / touch
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      e.preventDefault();
+      try { btn.setPointerCapture?.(e.pointerId); } catch (_) { /* ignore */ }
+      if (btn.hasAttribute('data-touch-key')) {
+        const key = btn.dataset.touchKey;
+        this.levelWorld.setKey(key, true);
+        activePointers.set(e.pointerId, { kind: 'key', key });
+      } else if (btn.hasAttribute('data-touch-sprint')) {
+        this.levelWorld.setKey('sprint', true);
+        activePointers.set(e.pointerId, { kind: 'sprint' });
+      } else if (btn.hasAttribute('data-touch-action')) {
+        this.doPlayAction();
+        activePointers.set(e.pointerId, { kind: 'action' });
+      } else if (btn.hasAttribute('data-touch-restart')) {
+        this.restartPlay();
+        activePointers.set(e.pointerId, { kind: 'action' });
+      }
+    });
+
+    this.root.addEventListener('pointermove', (e) => {
+      const info = activePointers.get(e.pointerId);
+      if (!info || info.kind !== 'key') return;
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const btn = el && el.closest ? el.closest('[data-touch-key]') : null;
+      const newKey = btn ? btn.dataset.touchKey : null;
+      if (newKey === info.key) return;
+      this.levelWorld.setKey(info.key, false);
+      if (newKey) this.levelWorld.setKey(newKey, true);
+      if (newKey) info.key = newKey; else activePointers.delete(e.pointerId);
+    });
+
+    const endPointer = (e) => {
+      const info = activePointers.get(e.pointerId);
+      if (!info) return;
+      if (info.kind === 'key') this.levelWorld.setKey(info.key, false);
+      activePointers.delete(e.pointerId);
+      releaseSprintIfNone();
+    };
+    this.root.addEventListener('pointerup', endPointer);
+    this.root.addEventListener('pointercancel', endPointer);
+    this.root.addEventListener('pointerleave', (e) => {
+      // only release if the pointer left the button area
+      const info = activePointers.get(e.pointerId);
+      if (!info || info.kind !== 'key') return;
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const btn = el && el.closest ? el.closest('[data-touch-key]') : null;
+      if (btn && btn.dataset.touchKey === info.key) return;
+      this.levelWorld.setKey(info.key, false);
+      activePointers.delete(e.pointerId);
+      releaseSprintIfNone();
+    });
   }
 
   onResize() {

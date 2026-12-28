@@ -479,6 +479,21 @@ export class RenderMixin {
         <span class="ctrl-hint"><span class="key">Shift</span> Sprint</span>
         <button class="play-action-btn" type="button" data-action="play-action" title="Space">${ico('bolt')} ${esc(info.label)}</button>
         <span class="play-now">Now <b id="play-now-clip">Idle</b></span>
+      </div>
+      <div class="touch-pad" aria-label="Touch controls">
+        <div class="touch-dpad">
+          <button class="touch-btn touch-up" type="button" data-touch-key="forward" aria-label="Forward">▲</button>
+          <div class="touch-mid-row">
+            <button class="touch-btn touch-left" type="button" data-touch-key="left" aria-label="Left">◀</button>
+            <button class="touch-btn touch-right" type="button" data-touch-key="right" aria-label="Right">▶</button>
+          </div>
+          <button class="touch-btn touch-down" type="button" data-touch-key="back" aria-label="Back">▼</button>
+        </div>
+        <div class="touch-side">
+          <button class="touch-btn touch-sprint" type="button" data-touch-sprint aria-label="Sprint">Sprint</button>
+          <button class="touch-btn touch-action" type="button" data-touch-action aria-label="Action">${ico('bolt')}</button>
+          <button class="touch-btn touch-restart" type="button" data-touch-restart aria-label="Restart">↻</button>
+        </div>
       </div>`;
   }
 
