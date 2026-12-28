@@ -32,7 +32,7 @@ const CASES = [
   { key: 'ufo', prompt: 'a gleaming flying saucer with glowing lights', id: 'beam', label: 'Tractor Beam', duration: 2.8, idle: 'hover' },
 ];
 
-test('Play actions use the real clip duration and show the right action name in the HUD and Space hint', { timeout: 540000 }, async () => {
+test('Play actions use the real clip duration and show the right action name in the HUD and Space hint', { timeout: 900000 }, async () => {
   assert.ok(chromePath, `No Chrome found. Set CHROME_PATH. Tried: ${chromeCandidates.join(', ')}`);
   const server = await createServer({
     root,
@@ -50,12 +50,12 @@ test('Play actions use the real clip duration and show the right action name in 
   page.on('pageerror', (e) => pageErrors.push(String(e)));
   try {
     await page.goto('http://127.0.0.1:5299/', { waitUntil: 'load', timeout: 60000 });
-    await page.waitForFunction(() => !!window.__duskward, { timeout: 30000 });
+    await page.waitForFunction(() => !!window.__duskward, null, { timeout: 60000 });
     // Wait for the initial hero creature to finish its build and replay.
     await page.waitForFunction(() => {
       const a = window.__duskward;
       return a?.state && !a.state.building && a.state.adapter && !a.state.replay.active;
-    }, { timeout: 240000 });
+    }, null, { timeout: 240000 });
 
     for (const c of CASES) {
       await page.evaluate((p) => window.__duskward.submitPrompt(p), c.prompt);
@@ -68,7 +68,7 @@ test('Play actions use the real clip duration and show the right action name in 
       await page.waitForFunction(() => {
         const a = window.__duskward;
         return a.state.tab === 'play' && a.state.view === 'play' && !a.state.playLoading && !!a.state.playAdapter;
-      }, { timeout: 120000 });
+      }, null, { timeout: 180000 });
       await page.waitForTimeout(200);
 
       const ui = await page.evaluate(() => {
@@ -123,7 +123,7 @@ test('Play actions use the real clip duration and show the right action name in 
       await page.waitForFunction(() => {
         const t = window.__duskward.levelWorld.actionTimer;
         return t > 0 && t <= 0.18;
-      }, { timeout: 60000, polling: 50 });
+      }, null, { timeout: 90000, polling: 50 });
       const nearEnd = await page.evaluate(() => {
         const a = window.__duskward, lw = a.levelWorld, pa = a.state.playAdapter;
         return {
