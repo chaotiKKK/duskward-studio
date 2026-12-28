@@ -3,6 +3,7 @@ import { parsePrompt, HERO_PROMPT, SUGGESTIONS, levelFromPreset } from './creatu
 import { clipLabel, fmt } from './creatures/Adapter.js';
 import * as C from './constants.js';
 import { QUALITY_LEVELS } from './quality.js';
+import { getDailyChallenge, getDailyResult, getBest, formatDailyDate } from './challenge.js';
 const { esc, ico, TOOL_DEFS, LEVEL_ROW_DEFS, DEFAULT_LOADING_TEXT } = C;
 
 export class RenderMixin {
@@ -313,6 +314,22 @@ export class RenderMixin {
       <div class="info-card"><h4>Stage lighting</h4><p>These controls sit on top of the Model toolbar. <b>Lit</b> toggles the studio key light, <b>Light</b> warms the fill and rim, and <b>Cinema</b> adds letterbox bars and vignette.</p></div>`;
   }
 
+  dailyCardHtml() {
+    const daily = getDailyChallenge();
+    const result = getDailyResult(daily.date);
+    return `<div class="daily-card">
+      <div class="daily-top"><span class="daily-tag">Daily challenge</span><small>${esc(formatDailyDate(daily.date))}</small></div>
+      <h4>${esc(daily.creatureName)} <span>in</span> ${esc(daily.levelName)}</h4>
+      <p>${result
+        ? `Done today in <b>${result.time.toFixed(1)} s</b> with ${result.total || 8}/${result.total || 8} shards. Share the card or try for a faster run.`
+        : 'Hunt all 8 rune shards with today\'s creature and level. Same pairing for everyone today.'}</p>
+      <div class="daily-actions">
+        <button class="cta-btn ${result ? 'secondary' : ''}" type="button" data-action="daily">${ico('play')} ${result ? 'Play again' : "Play today's challenge"}</button>
+        ${result ? `<button class="cta-btn secondary" type="button" data-action="share-daily">${ico('camera')} Share result card</button>` : ''}
+      </div>
+    </div>`;
+  }
+
   levelsLeft() {
     const s = this.state;
     const lvl = s.levelRecipe || levelFromPreset(s.levelPreset);
@@ -353,6 +370,7 @@ export class RenderMixin {
       <div style="margin-top:16px">
         <button class="cta-btn" type="button" data-action="enter-play">${ico('play')} Enter play — ${esc((s.creatureRecipe || { name: 'Snow leopard' }).name)}</button>
       </div>
+      ${this.dailyCardHtml()}
       <div class="info-card"><h4>Then take control</h4><p>In Play, drive your current creature down this trail — camera chase, IK gaits, sprint and a one-shot action. Press <b>Esc</b> to return to the studio.</p></div>`;
   }
 
@@ -368,6 +386,7 @@ export class RenderMixin {
     }
     const rec = s.creatureRecipe || { name: a.recipe.name, prompt: a.recipe.prompt };
     const swimmer = !!a.info.swimmer;
+    const best = getBest(rec, s.levelPreset);
     return `
       <div class="left-head"><span class="overline">Play</span><button class="new-btn" type="button" data-action="new">${ico('plus')} New</button></div>
       ${this.promptBubble(rec.prompt)}
@@ -375,7 +394,9 @@ export class RenderMixin {
       <div class="info-card">
         <h4>${esc(rec.name)} in ${esc(lvl.name)}</h4>
         <p>${esc(lvl.blurb || '')}</p>
+        <p class="best-line">${best ? `Personal best: <b>${best.time.toFixed(1)} s</b>` : 'No best time yet — collect all shards to set one.'}</p>
       </div>
+      ${this.dailyCardHtml()}
       <div class="info-card">
         <h4>Controls</h4>
         <div class="kbd-row"><span class="kbd">W</span><span class="kbd">↑</span> ${swimmer ? 'Swim forward' : 'Walk forward (hold to build speed)'}</div>
@@ -413,6 +434,7 @@ export class RenderMixin {
       <div class="info-card"><h4>1 · Describe</h4><p>Type a creature with colours, coat, age or mood — or describe a level at sunset, dawn, night, autumn or in snow.</p></div>
       <div class="info-card"><h4>2 · Watch it form</h4><p>Skeleton, volume, weights, wireframe, skin and coat appear stage by stage while the checklist ticks off.</p></div>
       <div class="info-card"><h4>3 · Animate, light, play</h4><p>Play gait and action clips, switch inspection views, tune atmosphere, then take your creature through a ruined forest trail.</p></div>
+      ${this.dailyCardHtml()}
       <div class="section-title"><span>Recent builds</span><small>${recent.length ? 'tap to reopen' : 'none yet'}</small></div>
       ${recentHtml}
       <div class="meta-box">
@@ -451,6 +473,7 @@ export class RenderMixin {
       <div class="level-badge"><b>${st.arches} arches</b><i>·</i> ${fmt(st.stones)} stones <i>·</i> ${st.trees} trees</div>
       <div class="levels-bottom">
         <div class="level-chipbar">${chips}</div>
+        <button class="enter-play daily" type="button" data-action="daily" title="Daily challenge">${ico('spark')} Daily</button>
         ${s.playLoading ? '' : `<button class="enter-play" type="button" data-action="enter-play">${ico('play')} Enter play</button>`}
       </div>`;
   }
@@ -476,6 +499,7 @@ export class RenderMixin {
     this.playActionLabel = info.label;
     const totalClips = a.kind === 'library' ? (a.totalClips || a.clips.length) : a.clips.length;
     const swimmer = !!a.info.swimmer;
+    const best = getBest(rec, s.levelPreset);
     this.$('#play-hud').innerHTML = `
       <div class="play-top">
         <div class="play-card">
@@ -490,6 +514,7 @@ export class RenderMixin {
           <div class="play-meta shards">
             <span>Shards <b id="play-shards">0/${this.levelWorld.shardTotal || 0}</b></span>
             <span>Time <b id="play-timer">0.0 s</b></span>
+            <span>Best <b id="play-best">${best ? `${best.time.toFixed(1)} s` : '—'}</b></span>
           </div>
         </div>
         <button class="play-exit" type="button" data-action="exit-play">${ico('close')} Exit play <span class="key" style="height:18px;min-width:20px;font-size:9px">Esc</span></button>

@@ -8,6 +8,7 @@ import { FlowMixin } from './flow.js';
 import { PlayMixin } from './play.js';
 import * as C from './constants.js';
 import { AdaptiveQuality, QUALITY_LEVELS, detectStartTier } from './quality.js';
+import { buildShareUrl } from './challenge.js';
 const { esc, sleep, LOGO, ICONS, ico, TOOL_DEFS, HERO_CARDS, LEVEL_ROW_DEFS, FX_PRESETS, GIZMO, DEFAULT_LOADING_TEXT } = C;
 
 export class App extends RenderMixin {
@@ -39,10 +40,7 @@ export class App extends RenderMixin {
     this.buildDom();
     this.world = new StudioWorld(this.$('#gl'), this.$('#stage'));
     this.levelWorld = new LevelWorld(this.world.renderer);
-    this.levelWorld.onShardEvent = (type, n, total, time) => {
-      if (type === 'done') this.showToast(`All <b>${total}</b> rune shards collected in <b>${time.toFixed(1)} s</b>!`, 5200);
-      else this.showToast(`Rune shard collected — <b>${n}/${total}</b>`, 1600);
-    };
+    this.levelWorld.onShardEvent = (type, n, total, time) => this.handleShardEvent(type, n, total, time);
     this.world.setFxConfig(this.state.fx);
     this.bindEvents();
     this.onResize();
@@ -65,8 +63,8 @@ export class App extends RenderMixin {
     this.renderAll();
     this.last = performance.now();
     requestAnimationFrame(this.frame);
-    const shared = this.readSharedPrompt();
-    this.submitPrompt(shared || HERO_PROMPT);
+    const shared = this.readShareParams();
+    this.submitPrompt(shared.prompt || HERO_PROMPT).then(() => this.applySharedPreset(shared));
   }
 
   // ------------------------------------------------------------------ static DOM
@@ -180,6 +178,8 @@ export class App extends RenderMixin {
         case 'restart-play': this.restartPlay(); break;
         case 'capture': this.saveScreenshot(); break;
         case 'share': this.copyShareLink(); break;
+        case 'daily': this.startDailyChallenge(); break;
+        case 'share-daily': this.shareDailyResult(); break;
         case 'surprise': this.surpriseMe(); break;
         case 'fullscreen': this.toggleFullscreen(); break;
         case 'about': this.showToast('Duskward Studio — a procedural creature forge in pure three.js. No model, texture or animation files are loaded.', 4600); break;
@@ -515,45 +515,74 @@ export class App extends RenderMixin {
     }, 'image/png');
   }
 
-  readSharedPrompt() {
+  readShareParams() {
+    const out = { prompt: '', preset: '' };
     try {
-      const m = /(?:^#|&)p=([^&]+)/.exec(location.hash || '');
-      if (m) return decodeURIComponent(m[1].replace(/\+/g, ' ')).slice(0, 400);
+      const hash = location.hash || '';
+      const get = (key) => {
+        const m = new RegExp(`(?:^#|[#&])${key}=([^&]+)`).exec(hash);
+        return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : '';
+      };
+      out.prompt = get('p').slice(0, 400);
+      const preset = get('l');
+      if (LEVEL_PRESETS[preset]) out.preset = preset;
     } catch (_) { /* ignore */ }
-    return '';
+    return out;
   }
 
-  setShareHash(prompt) {
-    try { history.replaceState(null, '', `${location.pathname}${location.search}#p=${encodeURIComponent(prompt)}`); } catch (_) { /* ignore */ }
+  setShareHash(prompt, preset = '') {
+    try {
+      let hash = `#p=${encodeURIComponent(prompt)}`;
+      if (preset && LEVEL_PRESETS[preset]) hash += `&l=${encodeURIComponent(preset)}`;
+      history.replaceState(null, '', `${location.pathname}${location.search}${hash}`);
+    } catch (_) { /* ignore */ }
+  }
+
+  applySharedPreset(shared) {
+    if (!shared || !shared.preset || !LEVEL_PRESETS[shared.preset]) return;
+    const s = this.state;
+    s.levelPreset = shared.preset;
+    s.levelRecipe = levelFromPreset(shared.preset);
+    if (s.tab === 'levels') { this.ensureLevel(); this.renderAll(); }
+    const prompt = s.tab === 'levels' ? (s.levelRecipe?.prompt || '') : (s.creatureRecipe?.prompt || '');
+    if (prompt) this.setShareHash(prompt, shared.preset);
   }
 
   clearShareHash() {
     try { history.replaceState(null, '', `${location.pathname}${location.search}`); } catch (_) { /* ignore */ }
   }
 
-  async copyShareLink() {
-    const s = this.state;
-    const prompt = s.tab === 'levels'
-      ? (s.levelRecipe?.prompt || '')
-      : s.tab === 'play'
-        ? (s.creatureRecipe?.prompt || '')
-        : (s.recipe?.prompt || '');
-    if (!prompt) { this.showToast('Forge something first — then you can share it.'); return; }
-    if (location.protocol === 'file:') { this.showToast('Share links are only available in the web and Android builds.', 3600); return; }
-    const url = `${location.origin}${location.pathname}${location.search}#p=${encodeURIComponent(prompt)}`;
+  async copyText(text) {
     try {
-      if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
-      await navigator.clipboard.writeText(url);
-      this.showToast('Share link copied — it opens this build directly.', 3200);
-    } catch (_) {
+      if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); return true; }
+    } catch (_) { /* fall through to the selection copy */ }
+    try {
       const ta = document.createElement('textarea');
-      ta.value = url; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
       document.body.appendChild(ta); ta.select();
       let ok = false;
       try { ok = document.execCommand('copy'); } catch (_) { /* ignore */ }
       ta.remove();
-      this.showToast(ok ? 'Share link copied — it opens this build directly.' : 'Could not copy the link automatically. Copy the address bar URL instead.', 3600);
+      return ok;
+    } catch (_) { return false; }
+  }
+
+  async copyShareLink() {
+    const s = this.state;
+    let prompt = '', preset = '';
+    if (s.tab === 'levels') {
+      prompt = s.levelRecipe?.prompt || '';
+      preset = s.levelPreset || '';
+    } else if (s.tab === 'play') {
+      prompt = s.creatureRecipe?.prompt || s.recipe?.prompt || '';
+      preset = s.levelPreset || '';
+    } else {
+      prompt = s.recipe?.prompt || '';
     }
+    if (!prompt) { this.showToast('Forge something first — then you can share it.'); return; }
+    const url = buildShareUrl({ prompt, preset });
+    const ok = await this.copyText(url);
+    this.showToast(ok ? 'Share link copied — it opens this build in any browser.' : 'Could not copy the link automatically. Copy the address bar URL instead.', 3600);
   }
 
   getRecent() {

@@ -1,8 +1,12 @@
 import * as C from './constants.js';
 const { esc } = C;
 import { POND } from './level/LevelWorld.js';
-import { parsePrompt, HERO_PROMPT } from './creatures/recipe.js';
+import { parsePrompt, HERO_PROMPT, levelFromPreset } from './creatures/recipe.js';
 import { createAdapter } from './creatures/Adapter.js';
+import {
+  getDailyChallenge, getDailyResult, saveDailyResult, getBest, saveBest, creatureKey,
+  todayKey, formatDailyDate, buildShareUrl, dailyCaption, createDailyCard,
+} from './challenge.js';
 
 export class PlayMixin {
   async enterPlay() {
@@ -67,6 +71,114 @@ export class PlayMixin {
     if (this.levelWorld.actionTimer > 0) return;
     const name = this.levelWorld.triggerAction();
     if (name) s.playActionName = name;
+  }
+
+
+  handleShardEvent(type, n, total, time) {
+    const s = this.state;
+    if (type !== 'done') {
+      this.showToast(`Rune shard collected — <b>${n}/${total}</b>`, 1600);
+      return;
+    }
+    const rec = s.creatureRecipe;
+    const preset = s.levelPreset;
+    const date = todayKey();
+    let msg = `All <b>${total}</b> rune shards collected in <b>${time.toFixed(1)} s</b>!`;
+    let isDaily = false;
+    if (rec) {
+      const res = saveBest(rec, preset, time, date);
+      if (res.improved) {
+        msg += res.previous ? ` <b>New best!</b> (was ${res.previous.time.toFixed(1)} s)` : ' <b>Best time saved!</b>';
+      } else {
+        msg += ` Your best: <b>${res.best.time.toFixed(1)} s</b>.`;
+      }
+      const daily = getDailyChallenge(date);
+      isDaily = preset === daily.levelPreset && creatureKey(rec) === creatureKey(parsePrompt(daily.creaturePrompt));
+      if (isDaily) {
+        const dres = saveDailyResult(date, { time, creaturePrompt: daily.creaturePrompt, levelPreset: daily.levelPreset, total });
+        msg = dres.improved
+          ? `Daily challenge complete! <b>${total}/${total}</b> shards in <b>${time.toFixed(1)} s</b>.`
+          : `Daily challenge done again — <b>${dres.result.time.toFixed(1)} s</b> stays as today's record.`;
+        msg += ` <button class="toast-link" type="button" data-action="share-daily">Share result card</button>`;
+      }
+    }
+    this.showToast(msg, isDaily ? 10000 : 5800);
+    const bel = this.$('#play-best');
+    if (bel && rec) {
+      const best = getBest(rec, preset);
+      if (best) bel.textContent = `${best.time.toFixed(1)} s`;
+    }
+    if (s.tab === 'play') this.renderLeft();
+  }
+
+
+  async startDailyChallenge() {
+    const s = this.state;
+    if (s.building || s.playLoading) { this.showToast('Still forging the last one — one moment.'); return; }
+    const daily = getDailyChallenge();
+    if (s.tab === 'play') await this.exitPlay();
+    s.levelPreset = daily.levelPreset;
+    s.levelRecipe = levelFromPreset(daily.levelPreset);
+    await this.submitPrompt(daily.creaturePrompt);
+    if (!s.creatureRecipe) return;
+    s.levelPreset = daily.levelPreset;
+    s.levelRecipe = levelFromPreset(daily.levelPreset);
+    this.setShareHash(s.creatureRecipe.prompt, daily.levelPreset);
+    await this.setTab('play');
+  }
+
+
+  async shareDailyResult() {
+    const daily = getDailyChallenge();
+    const result = getDailyResult(daily.date);
+    if (!result) { this.showToast("Finish today's daily challenge first — then you can share the card."); return; }
+    const s = this.state;
+    const rec = parsePrompt(daily.creaturePrompt);
+    const url = buildShareUrl({ prompt: daily.creaturePrompt, preset: daily.levelPreset, daily: daily.date });
+    let sceneCanvas = null;
+    if (s.tab === 'play' && s.playAdapter && s.levelPreset === daily.levelPreset && s.creatureRecipe && creatureKey(s.creatureRecipe) === creatureKey(rec)) {
+      try {
+        this.world.renderer.render(this.levelWorld.scene, this.levelWorld.camera);
+        sceneCanvas = this.world.canvas;
+      } catch (_) { sceneCanvas = null; }
+    }
+    const best = getBest(rec, daily.levelPreset);
+    const total = result.total || this.levelWorld.shardTotal || 8;
+    const canvas = createDailyCard({
+      dateLabel: formatDailyDate(daily.date),
+      creatureName: rec.name,
+      levelName: daily.levelName,
+      time: result.time,
+      total,
+      bestTime: best ? best.time : NaN,
+      url,
+      sceneCanvas,
+    });
+    const caption = dailyCaption({ daily, creatureName: rec.name, time: result.time, total, url });
+    const filename = `duskward-daily-${daily.date}.png`;
+    canvas.toBlob(async (blob) => {
+      if (!blob) { this.showToast('Could not build the result card.'); return; }
+      const file = typeof File !== 'undefined' ? new File([blob], filename, { type: 'image/png' }) : null;
+      const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+      if (file && coarse && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: 'Duskward Studio Daily Challenge', text: caption });
+          this.showToast('Result card shared.', 2400);
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(objUrl), 6000);
+      const copied = await this.copyText(caption);
+      this.showToast(copied
+        ? 'Result card saved — caption with link copied. Post it anywhere!'
+        : `Result card saved — <b>${esc(filename)}</b>. Link: ${esc(url)}`, 6200);
+    }, 'image/png');
   }
 
 
