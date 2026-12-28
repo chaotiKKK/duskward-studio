@@ -1,5 +1,11 @@
 {
   "appId": "com.duskward.studio",
   "appName": "Duskward Studio",
-  "webDir": "dist"
+  "webDir": "dist",
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "insetsHandling": "native"
+    }
+  }
 }

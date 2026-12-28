@@ -20,7 +20,7 @@ export class App extends RenderMixin {
     super();
     this.root = root;
     this.state = {
-      tab: 'model', view: 'studio', empty: false,
+      tab: 'model', view: 'studio', empty: false, panelOpen: false,
       recipe: null, creatureRecipe: null, levelRecipe: null, levelPreset: 'sunset',
       adapter: null, plan: null,
       building: false, buildLabel: '', playLoading: false, lastBuildMs: 0,
@@ -84,6 +84,7 @@ export class App extends RenderMixin {
 
     this.root.innerHTML = `
       <header class="topbar">
+        <button class="icon-btn menu-btn" type="button" data-action="toggle-panel" aria-label="Open inspector" aria-expanded="false" aria-controls="leftpanel">${ico('menu')}</button>
         <div class="brand-zone">
           <div class="logo-box">${LOGO}</div>
           <div class="brand">Duskward<span>Studio</span></div>
@@ -116,6 +117,7 @@ export class App extends RenderMixin {
         <button class="rail-btn" type="button" data-action="about" title="About Duskward Studio" aria-label="About">${ico('info')}</button>
       </nav>
       <div class="workspace">
+        <div class="panel-scrim" data-action="toggle-panel" aria-hidden="true"></div>
         <aside class="leftpanel" id="leftpanel" aria-label="Inspector">
           <div class="left-scroll" id="left-scroll"></div>
           <div class="prompt-dock" id="prompt-dock"></div>
@@ -168,7 +170,7 @@ export class App extends RenderMixin {
       const d = t.dataset;
       if (d.tab) { this.setTab(d.tab); return; }
       if (d.rail) { this.setTab(d.rail === 'character' ? 'model' : d.rail); return; }
-      if (d.prompt) { this.submitPrompt(d.prompt); return; }
+      if (d.prompt) { this.setPanel(false); this.submitPrompt(d.prompt); return; }
       if (d.clip) { this.selectClip(d.clip); return; }
       if (d.tool) { this.onTool(d.tool); return; }
       if (d.fx) { this.onFxToggle(d.fx); return; }
@@ -178,7 +180,8 @@ export class App extends RenderMixin {
       if (d.replayStage !== undefined) { this.startReplay(parseInt(d.replayStage, 10) || 0); return; }
       if (!d.action) return;
       switch (d.action) {
-        case 'new': this.goEmpty(); break;
+        case 'toggle-panel': this.togglePanel(); break;
+        case 'new': this.setPanel(false); this.goEmpty(); break;
         case 'replay': this.replayFromCurrent(); break;
         case 'replay-level': this.startLevelReveal(); this.renderLeft(); this.renderStageChrome(); break;
         case 'enter-play': this.enterPlay(); break;
@@ -207,7 +210,7 @@ export class App extends RenderMixin {
       e.preventDefault();
       const input = f.querySelector('[data-draft]');
       const val = input ? input.value : '';
-      if (f.dataset.form === 'hero') this.state.heroDraft = val; else this.state.draft = val;
+      if (f.dataset.form === 'hero') this.state.heroDraft = val; else { this.state.draft = val; this.setPanel(false); }
       this.submitPrompt(val);
     });
 
@@ -299,10 +302,25 @@ export class App extends RenderMixin {
   }
 
   onResize() {
+    if (this.state.panelOpen && window.innerWidth > 820) this.setPanel(false);
     const stage = this.$('#stage');
     if (!stage) return;
     this.world.resize();
     this.levelWorld.resize(stage.clientWidth || window.innerWidth || 1440, stage.clientHeight || window.innerHeight || 900);
+  }
+
+  setPanel(open) {
+    this.state.panelOpen = !!open;
+    this.root.classList.toggle('panel-open', this.state.panelOpen);
+    const btn = this.$('.menu-btn');
+    if (btn) {
+      btn.setAttribute('aria-expanded', this.state.panelOpen ? 'true' : 'false');
+      btn.setAttribute('aria-label', this.state.panelOpen ? 'Close inspector' : 'Open inspector');
+    }
+  }
+
+  togglePanel() {
+    this.setPanel(!this.state.panelOpen);
   }
 
   toggleFullscreen() {
@@ -318,6 +336,7 @@ export class App extends RenderMixin {
 
   onKeyDown(e) {
     const s = this.state;
+    if (e.code === 'Escape' && s.panelOpen) { e.preventDefault(); this.setPanel(false); return; }
     const tag = (e.target && e.target.tagName ? e.target.tagName : '').toLowerCase();
     const typing = tag === 'textarea' || tag === 'input';
     if (s.tab === 'play' && s.view === 'play' && s.playAdapter) {

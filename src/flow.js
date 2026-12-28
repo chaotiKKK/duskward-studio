@@ -11,6 +11,7 @@ export class FlowMixin {
     if (this.recordingBusy()) return;
     const prompt = String(text || '').trim();
     if (!prompt) return;
+    this.setPanel?.(false);
     if (s.building) { this.showToast('Still forging the last one — one moment.'); return; }
     if (s.playLoading) return;
     if (s.tab === 'play') await this.exitPlay();
@@ -114,6 +115,7 @@ export class FlowMixin {
   async setTab(tab) {
     const s = this.state;
     if (this.recordingBusy()) return;
+    this.setPanel?.(false);
     if (s.building && (tab === 'play' || tab === 'levels')) { this.showToast('Still forging — one moment.'); return; }
     if (s.tab === tab) {
       if (tab === 'play' && s.view !== 'play' && !s.playAdapter && !s.playLoading) await this.enterPlay();
@@ -175,6 +177,7 @@ export class FlowMixin {
   async setLevelPreset(preset) {
     const s = this.state;
     if (s.playLoading) return;
+    this.setPanel?.(false);
     if (s.tab === 'play') await this.exitPlay();
     s.empty = false; s.tab = 'levels'; s.view = 'levels';
     s.levelPreset = preset; s.levelRecipe = levelFromPreset(preset);
@@ -188,6 +191,7 @@ export class FlowMixin {
   goEmpty() {
     const s = this.state;
     if (this.recordingBusy()) return;
+    this.setPanel?.(false);
     if (s.building || s.playLoading) return;
     this.releaseKeys();
     if (s.tab === 'play') { this.exitPlay(); }

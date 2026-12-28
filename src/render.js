@@ -133,6 +133,7 @@ export class RenderMixin {
     if (showLevels) this.renderLevelsOverlay();
 
     const showPlay = s.tab === 'play' && s.view === 'play' && s.playAdapter && !s.playLoading;
+    stage.classList.toggle('in-play', !!showPlay);
     const ph = this.$('#play-hud');
     ph.style.display = showPlay ? 'block' : 'none';
     if (showPlay) this.renderPlayHud(); else ph.innerHTML = '';

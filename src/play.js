@@ -40,7 +40,9 @@ export class PlayMixin {
     this.applyQualityToAdapter(adapter);
     this.qualityCtl?.reset(2);
     this.renderAll();
-    this.showToast(`Use <b>W A S D</b> to move, <b>Shift</b> to sprint, <b>Space</b> for an action — <b>Esc</b> to exit.`, 4600);
+    const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    if (coarse) this.showToast('Use the pad to move. Tap <b>Sprint</b> or the bolt button for actions.', 3600);
+    else this.showToast(`Use <b>W A S D</b> to move, <b>Shift</b> to sprint, <b>Space</b> for an action — <b>Esc</b> to exit.`, 4600);
   }
 
 
