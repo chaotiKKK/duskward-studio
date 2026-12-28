@@ -159,7 +159,7 @@ function pickUfoPalette(p) {
 }
 
 function customRecipe(kind, prompt, p, hash) {
-  const seed = (hash % 50) + 1;
+  const seed = (hash % 500) + 1;
   if (kind === 'dragon') {
     const palette = pickDragonPalette(p);
     const queen = W('dragoness|she-dragon|she\\s*dragon|dragon\\s*queen|queen\\s*dragon|mother\\s*dragon|female\\s*dragon').test(p);
@@ -1010,6 +1010,227 @@ const RULES = [
 const LEVEL_RE = W('forest\\s*path|forest|woods|woodland|ruins?|ruined|stone\\s*arch(?:es)?|archway|terrain|level|trail|clearing|glade');
 const CREATURE_ANY_RE = W('leopard|lion|cheetah|mouse|mice|cat|kitten|pike|fish|trout|dog|puppy|fox|wolf|bear|deer|horse|cow|sheep|goat|pig|boar|rabbit|bunny|frog|chicken|rooster|crow|raven|eagle|hawk|shark|snake|spider|rat|dragon|mantis|butterfly|moth|panda|robot|drake|wyvern|tiger|jaguar|panther|ocelot|cougar|puma|lynx|bobcat|caracal|otter|ferret|weasel|stoat|badger|wolverine|meerkat|mongoose|mink|marten|squirrel|chipmunk|hamster|gerbil|guinea|beaver|vole|dormouse|shrew|muskrat|groundhog|gopher|mole|coyote|jackal|dingo|hyena|donkey|mule|unicorn|zebra|yak|buffalo|bison|moose|caribou|elk|antelope|gazelle|impala|oryx|alpaca|llama|pika|newt|salamander|axolotl|owl|pigeon|dove|parrot|macaw|cockatoo|budgie|parakeet|sparrow|robin|finch|canary|cardinal|bluebird|wren|woodpecker|kingfisher|hummingbird|swallow|starling|thrush|jay|magpie|vulture|condor|kite|buzzard|harrier|kestrel|duck|goose|swan|turkey|quail|peacock|flamingo|heron|crane|stork|seagull|gull|albatross|pelican|puffin|penguin|lizard|gecko|iguana|chameleon|skink|anole|monitor|crocodile|alligator|caiman|python|cobra|viper|rattlesnake|anaconda|mamba|boa|scorpion|crab|lobster|shrimp|tick|mite|octopus|squid|dolphin|whale|orca|porpoise|beluga|manatee|phoenix|dinosaur|dino|raptor|trex|stegosaurus|triceratops|tyrannosaurus|pterodactyl|elephant|giraffe|monkey|gorilla|kangaroo|koala|turtle|tortoise|camel|mammoth|mastodon|hippo|hippopotamus|rhino|rhinoceros|tapir|capybara|wallaby|wombat|sloth|raccoon|skunk|hedgehog|porcupine|bat|seal|sea\\s*lion|walrus|lemur|chimpanzee|chimp|baboon|orangutan|ostrich|emu|rhea|kiwi|toucan|hornbill|hoopoe|dodo|eel|moray|manta\\s*ray|stingray|seahorse|jellyfish|starfish|sea\\s*urchin|armadillo|pangolin|sabertooth|saber-toothed|smilodon|megalodon|ant|termite|beetle|ladybug|ladybird|dragonfly|firefly|bee|honeybee|bumblebee|wasp|hornet|grasshopper|cricket|locust|alien|xenomorph|martian|ufo|saucer|spaceship|starship|spacecraft|mothership|android|gynoid|fembot|cyborg|mech|mecha|droid|she-wolf|vixen|doe|hind|mare|filly|jenny|ewe|sow|gilt|tigress|leopardess|dragoness');
 
+// ------------------------------------------------------------------ prompt-driven novelty
+// Colour, aura and body words shape the individual, and brand-new creature names
+// turn the prompt into a creature that no fixed rule list contains.
+const addK = (v, d) => +(((v ?? 0) + d).toFixed(3));
+const mulK = (v, k, d = 1) => +(((v ?? d) * k).toFixed(3));
+
+const COAT_TINTS = [
+  { re: W('red|crimson|scarlet|ruby'), warm: 0.9, light: -0.05 },
+  { re: W('orange|amber|golden|gold|yellow|honey'), warm: 0.7, light: 0.15 },
+  { re: W('white|ivory|cream|pearl|snow|snowy'), warm: -0.5, light: 0.45 },
+  { re: W('black|obsidian|onyx|midnight'), warm: -0.4, light: -0.55 },
+  { re: W('grey|gray|silver'), warm: -0.15, light: 0.1 },
+  { re: W('brown|chocolate|tan|fawn|sandy'), warm: 0.35, light: 0.05 },
+  { re: W('blue|azure|cobalt|sapphire'), warm: -0.3, light: 0.05 },
+  { re: W('green|emerald|jade|moss'), warm: -0.1, light: -0.05 },
+  { re: W('violet|purple|plum|orchid'), warm: 0.1, light: -0.05 },
+  { re: W('pink|rose|blush|salmon'), warm: 0.4, light: 0.2 },
+];
+
+const NOVEL_TINTS = [
+  { re: W('teal|cyan|turquoise|aqua'), label: 'Teal', warm: -0.3, light: 0.05 },
+  { re: W('magenta|fuchsia'), label: 'Magenta', warm: 0.3, light: 0.1 },
+  { re: W('lavender'), label: 'Lavender', warm: 0.05, light: 0.2 },
+  { re: W('mint'), label: 'Mint', warm: -0.2, light: 0.3 },
+  { re: W('coral'), label: 'Coral', warm: 0.5, light: 0.2 },
+  { re: W('peach'), label: 'Peach', warm: 0.45, light: 0.3 },
+  { re: W('maroon|burgundy'), label: 'Maroon', warm: 0.6, light: -0.4 },
+  { re: W('olive'), label: 'Olive', warm: 0.25, light: -0.1 },
+  { re: W('lime'), label: 'Lime', warm: 0.25, light: 0.25 },
+  { re: W('bronze'), label: 'Bronze', warm: 0.5, light: -0.1 },
+  { re: W('crystal|crystalline'), label: 'Crystal', warm: -0.9, light: 0.35 },
+  { re: W('icy|frozen|glacial'), label: 'Frost', warm: -1.0, light: 0.35 },
+  { re: W('neon'), label: 'Neon', warm: 0.5, light: 0.15 },
+  { re: W('iridescent'), label: 'Iridescent', warm: 0.1, light: 0.2 },
+  { re: W('rainbow'), label: 'Rainbow', warm: 0.4, light: 0.25 },
+  { re: W('pastel'), label: 'Pastel', warm: 0.2, light: 0.4 },
+  { re: W('arcane'), label: 'Arcane', warm: -0.2, light: 0.1 },
+  { re: W('celestial|astral|starry|cosmic'), label: 'Astral', warm: -0.2, light: 0.25 },
+  { re: W('spectral|ghostly|ethereal'), label: 'Spectral', warm: -0.5, light: 0.3 },
+  { re: W('ember|molten|lava|magma|blazing'), label: 'Ember', warm: 1.4, light: -0.05 },
+  { re: W('shadowy|void'), label: 'Shadow', warm: -0.5, light: -0.35 },
+  { re: W('storm'), label: 'Storm', warm: -0.1, light: -0.1 },
+];
+
+const NOVEL_FEATURES = [
+  { re: W('long\\s+ears|pointed\\s+ears|tall\\s+ears'), fn: (ov) => { ov.ear = mulK(ov.ear, 1.45); } },
+  { re: W('short\\s+ears|stubby\\s+ears|round\\s+ears'), fn: (ov) => { ov.ear = mulK(ov.ear, 0.72); } },
+  { re: W('bushy\\s+tail|fluffy\\s+tail|plumed\\s+tail|feathery\\s+tail'), fn: (ov) => { ov.tailBrush = mulK(ov.tailBrush, 1.45); ov.tail = mulK(ov.tail, 1.08); } },
+  { re: W('long\\s+tail|flowing\\s+tail'), fn: (ov) => { ov.tail = mulK(ov.tail, 1.4); } },
+  { re: W('short\\s+tail|stubby\\s+tail|bobbed\\s+tail'), fn: (ov) => { ov.tail = mulK(ov.tail, 0.6); } },
+  { re: W('fluffy|shaggy|woolly|plush|long[-\\s]?haired'), fn: (ov) => { ov.longhair = true; ov.coatWarmth = addK(ov.coatWarmth, 0.25); } },
+  { re: W('thick\\s+(?:winter\\s+)?(?:fur|coat)'), fn: (ov) => { ov.longhair = true; ov.coatWarmth = addK(ov.coatWarmth, 0.5); } },
+  { re: W('sleek|smooth|short\\s+(?:fur|coat)'), fn: (ov) => { ov.slim = mulK(ov.slim, 0.9); } },
+  { re: W('long\\s+(?:muzzle|snout)|pointed\\s+(?:muzzle|snout)'), fn: (ov) => { ov.muzzle = mulK(ov.muzzle, 1.25); } },
+  { re: W('short\\s+(?:muzzle|snout)|blunt\\s+(?:muzzle|snout)|flat\\s+(?:muzzle|snout)'), fn: (ov) => { ov.muzzle = mulK(ov.muzzle, 0.8); } },
+  { re: W('long\\s+legs|tall\\s+legs'), fn: (ov) => { ov.legs = mulK(ov.legs, 1.2); } },
+  { re: W('short\\s+legs|stubby\\s+legs'), fn: (ov) => { ov.legs = mulK(ov.legs, 0.76); } },
+  { re: W('slender|slim|lean|skinny|willowy'), fn: (ov) => { ov.slim = mulK(ov.slim, 0.86); } },
+  { re: W('stocky|chunky|bulky|stout|barrel[-\\s]?chested'), fn: (ov) => { ov.slim = mulK(ov.slim, 1.18); } },
+];
+
+function applyNovelTraits(rec, p) {
+  if (!rec || rec.kind === 'level') return rec;
+  const isLib = rec.source === 'library';
+  const o = rec.options || (rec.options = {});
+  const ov = isLib ? { ...(o.overrides || {}) } : null;
+  const labels = [];
+  const allowLabel = isLib || rec.novel;
+  for (const c of COAT_TINTS) {
+    if (!c.re.test(p)) continue;
+    if (!isLib) continue;
+    if (c.warm != null) ov.coatWarmth = addK(ov.coatWarmth, c.warm);
+    if (c.light != null) ov.coatLightness = addK(ov.coatLightness, c.light);
+  }
+  for (const c of NOVEL_TINTS) {
+    if (!c.re.test(p)) continue;
+    if (isLib) {
+      if (c.warm != null) ov.coatWarmth = addK(ov.coatWarmth, c.warm);
+      if (c.light != null) ov.coatLightness = addK(ov.coatLightness, c.light);
+    }
+    if (allowLabel && c.label) labels.push(c.label);
+  }
+  if (isLib) {
+    for (const f of NOVEL_FEATURES) if (f.re.test(p)) f.fn(ov);
+    o.overrides = ov;
+  }
+  if (allowLabel && labels.length) {
+    const missing = labels.filter((l) => !new RegExp(`\\b${l}\\b`, 'i').test(rec.name));
+    if (missing.length) rec.name = `${missing.join(' ')} ${rec.name.charAt(0).toLowerCase()}${rec.name.slice(1)}`;
+  }
+  return rec;
+}
+
+// Brand-new creature names. Each one is forged on the closest rig and flagged
+// so the studio can say it came straight from the prompt.
+function novelRecipe(prompt, p, hash) {
+  const seed = (hash % 800) + 1;
+  const mk = (species, name, latin, options, blurb) => {
+    const rec = lib({ species, name, latin, options: { seed, quality: 'high', ...options }, blurb });
+    rec.novel = true;
+    return rec;
+  };
+  const mkCustom = (kind, name, latin, blurb, adjust) => {
+    const rec = customRecipe(kind, prompt, p, hash);
+    rec.name = name; rec.latin = latin; rec.blurb = blurb; rec.novel = true;
+    if (adjust) adjust(rec);
+    return rec;
+  };
+  if (W('griffin|griffon|gryphon').test(p)) return mk('eagle', 'Griffin', 'Gryphus', { variant: 'golden', overrides: { size: 1.4 } }, 'A lion-eagle hybrid built on the eagle rig with broad wings, a hooked beak and a powerful body.');
+  if (W('hippogriff|hippogryph').test(p)) return mk('eagle', 'Hippogriff', 'Hippogryphus', { variant: 'golden', overrides: { size: 1.55 } }, 'A proud eagle-horse hybrid built on the eagle rig with wide wings and a heavy body.');
+  if (W('thunderbird').test(p)) return mk('eagle', 'Thunderbird', 'Thunderbird', { variant: 'golden', overrides: { size: 1.5 } }, 'A storm spirit built on the eagle rig with broad golden wings and a fierce stare.');
+  if (W('pegasus').test(p)) return mk('horse', 'Pegasus', 'Equus pegasus', { variant: 'palomino', overrides: { size: 1.1 } }, 'A winged horse built on the horse rig with a pale golden coat and a proud stance.');
+  if (W('jackalope').test(p)) return mk('rabbit', 'Jackalope', 'Lepus cornutus', { variant: 'fawn', overrides: { size: 1.4, ear: 1.5 } }, 'A tall-tale hopper built on the rabbit rig with very long ears and a springy bound.');
+  if (W('kitsune').test(p)) return mk('fox', 'Kitsune', 'Vulpes spiritu', { variant: 'red', overrides: { tail: 1.8, tailBrush: 1.6, ear: 1.15 } }, 'A spirit fox built on the fox rig with a huge plumed tail and a soft warm coat.');
+  if (W('cerberus').test(p)) return mk('dog', 'Cerberus', 'Canis infernalis', { variant: 'shepherd', overrides: { size: 1.45 } }, 'A hound of the underworld built on the dog rig with a heavy build and a dark coat.');
+  if (W('owlbear').test(p)) return mk('bear', 'Owlbear', 'Ursus bubo', { variant: 'eurasian', overrides: { size: 1.1 } }, 'A feathered bear built on the bear rig with a heavy body and a round face.');
+  if (W('yeti|abominable\\s+snowman').test(p)) return mk('bear', 'Yeti', 'Ursus niveus', { variant: 'coastal', overrides: { size: 1.25 } }, 'A snow giant built on the bear rig with a pale coat and a heavy stride.');
+  if (W('bigfoot|sasquatch').test(p)) return mk('bear', W('sasquatch').test(p) ? 'Sasquatch' : 'Bigfoot', 'Ursus sylvaticus', { variant: 'eurasian', overrides: { size: 1.2 } }, 'A forest legend built on the bear rig with a shaggy coat and a heavy build.');
+  if (W('kraken').test(p)) return mk('spider', 'Kraken', 'Architeuthis', { variant: 'tarantula', overrides: { size: 2.2, legK: 1.2, abdK: 2.4 } }, 'A sea monster built on the spider rig with a huge body and long flexible arms.');
+  if (W('leviathan').test(p)) return mk('shark', 'Leviathan', 'Leviathan', { variant: 'white', overrides: { size: 2.4, girthK: 1.2 } }, 'An abyss giant built on the shark rig with a massive body and a powerful tail.');
+  if (W('manticore').test(p)) return mk('lion', 'Manticore', 'Mantichora', { sex: 'male', overrides: { size: 1.15 } }, 'A fairytale predator built on the lion rig with a heavy mane and a long tail.');
+  if (W('chimera').test(p)) return mk('lion', 'Chimera', 'Chimaera', { sex: 'male', overrides: { size: 1.1 } }, 'A mixed beast built on the lion rig with a heavy mane and a long tail.');
+  if (W('sphinx').test(p)) return mk('lion', 'Sphinx', 'Sphinx', { sex: 'female', overrides: { size: 1.1 } }, 'A riddle keeper built on the lion rig with a proud stance and a long tail.');
+  if (W('mothman').test(p)) return mk('crow', 'Mothman', 'Mothman', { variant: 'carrion', overrides: { size: 1.5 } }, 'A cryptid built on the crow rig with dark wings and a red-eyed stare.');
+  if (W('chupacabra').test(p)) return mk('dog', 'Chupacabra', 'Chupacabra', { variant: 'terrier', overrides: { size: 0.9, ear: 1.3, tail: 0.8 } }, 'A night stalker built on the dog rig with big ears and a lean body.');
+  if (W('slime|blob').test(p)) return mk('frog', 'Slime', 'Gelatina', { variant: 'common-frog', overrides: { size: 0.9, plump: 1.2 } }, 'A wobbly puddle creature built on the frog rig with a soft round body.');
+  if (W('goblin').test(p)) return mkCustom('alien', 'Goblin', 'Goblinus', 'A small sneaky creature built on the alien rig with a green body and big eyes.', (rec) => { if (rec.palette === 'grey') { rec.palette = 'green'; rec.options.palette = 'green'; } });
+  if (W('troll').test(p)) return mkCustom('android', 'Troll', 'Trollus', 'A big brutish creature built on the android rig with a heavy frame and a crude finish.', (rec) => { rec.options.size = 1.5; });
+  if (W('ogre').test(p)) return mkCustom('android', 'Ogre', 'Ogrus', 'A huge brutish creature built on the android rig with a heavy frame and a crude finish.', (rec) => { rec.options.size = 1.4; });
+  if (W('demon|devil').test(p)) return mkCustom('alien', 'Demon', 'Daemon', 'A horned fiend built on the alien rig with a red body and burning eyes.', (rec) => { if (rec.palette === 'grey') { rec.palette = 'crimson'; rec.options.palette = 'crimson'; } });
+  if (W('wraith|specter|spectre|phantom|ghost').test(p)) {
+    const name = W('wraith').test(p) ? 'Wraith' : W('phantom').test(p) ? 'Phantom' : W('ghost').test(p) ? 'Ghost' : 'Specter';
+    return mkCustom('alien', name, 'Spectrum', 'A pale spirit built on the alien rig with a light body and glowing eyes.', (rec) => { if (rec.palette === 'grey') { rec.palette = 'ivory'; rec.options.palette = 'ivory'; } });
+  }
+  if (W('fairy|pixie|sprite|sylph').test(p)) {
+    const name = W('fairy').test(p) ? 'Fairy' : W('pixie').test(p) ? 'Pixie' : W('sylph').test(p) ? 'Sylph' : 'Sprite';
+    return mkCustom('butterfly', name, 'Fata', 'A tiny winged spirit built on the butterfly rig with painted wings and drifting motes.');
+  }
+  if (W('hydra').test(p)) return mkCustom('dragon', 'Hydra', 'Hydra', 'A many-headed serpent beast built on the dragon rig with glowing embers and a heavy tail.');
+  if (W('basilisk').test(p)) return mkCustom('dragon', 'Basilisk', 'Basiliscus', 'A crowned reptile built on the dragon rig with a heavy body and a petrifying stare.');
+  if (W('cockatrice').test(p)) return mkCustom('dragon', 'Cockatrice', 'Gallus draco', 'A feathered reptile built on the dragon rig with a sharp beak and a sweeping tail.');
+  return null;
+}
+
+// ------------------------------------------------------------------ random prompt forge
+// Builds a fresh prompt from species, colours, auras, body features, size and mood
+// so the Surprise button never repeats the same small set of ideas.
+const RANDOM_LIB_BASES = [
+  'snow leopard', 'lion', 'tiger', 'cheetah', 'cat', 'red fox', 'arctic fox', 'fennec fox', 'wolf', 'coyote',
+  'dog', 'brown bear', 'polar bear', 'panda', 'red panda', 'deer', 'moose', 'reindeer', 'horse', 'unicorn',
+  'cow', 'sheep', 'goat', 'pig', 'wild boar', 'rabbit', 'hare', 'field mouse', 'rat', 'hamster', 'squirrel',
+  'otter', 'badger', 'raccoon', 'meerkat', 'capybara', 'beaver', 'hedgehog', 'elephant', 'giraffe', 'zebra',
+  'hippopotamus', 'rhinoceros', 'camel', 'kangaroo', 'koala', 'seal', 'dolphin', 'humpback whale', 'orca',
+  'great white shark', 'northern pike', 'goldfish', 'koi', 'salmon', 'frog', 'axolotl', 'turtle', 'crocodile',
+  'lizard', 'gecko', 'chameleon', 'cobra', 'python', 'eagle', 'hawk', 'owl', 'falcon', 'crow', 'raven', 'parrot',
+  'macaw', 'peacock', 'flamingo', 'penguin', 'duck', 'goose', 'swan', 'chicken', 'rooster', 'pigeon',
+  'woodpecker', 'hummingbird', 'tarantula', 'scorpion', 'crab', 'lobster', 'octopus', 'monarch butterfly', 'moth',
+  'dragonfly', 'honey bee', 'praying mantis', 'grasshopper', 'ladybug', 'beetle', 'ant', 'griffin', 'kitsune',
+  'jackalope', 'yeti', 'kraken', 'leviathan', 'manticore', 'pegasus', 'basilisk', 'hydra', 'chimera',
+];
+const RANDOM_CUSTOM_BASES = [
+  'dragon', 'robot dog', 'android', 'alien', 'flying saucer', 'phoenix', 't-rex', 'triceratops', 'stegosaurus',
+  'velociraptor', 'pterodactyl', 'goblin', 'troll', 'demon', 'wraith', 'fairy',
+];
+const RANDOM_COLORS = [
+  'crimson', 'scarlet', 'ruby', 'ember', 'orange', 'amber', 'golden', 'yellow', 'lime', 'emerald', 'jade', 'mint',
+  'teal', 'cyan', 'azure', 'cobalt', 'indigo', 'violet', 'lavender', 'magenta', 'orchid', 'rose', 'pink', 'peach',
+  'coral', 'ivory', 'silver', 'grey', 'charcoal', 'obsidian', 'black', 'white', 'snowy', 'bronze', 'copper', 'olive',
+  'maroon',
+];
+const RANDOM_AURAS = ['crystal', 'icy', 'neon', 'iridescent', 'rainbow', 'pastel', 'arcane', 'astral', 'spectral', 'ember', 'shadowy'];
+const RANDOM_FEATURES = [
+  'long ears', 'short ears', 'long tail', 'bushy tail', 'short tail', 'fluffy fur', 'shaggy coat', 'thick winter fur',
+  'sleek fur', 'long muzzle', 'short muzzle', 'long legs', 'short legs', 'slender build', 'stocky build', 'woolly coat', 'plush coat',
+];
+const RANDOM_MOODS = ['playful', 'friendly', 'fierce', 'sleepy', 'curious', 'proud', 'spooky'];
+const RANDOM_LEVEL_PLACES = [
+  'forest path through ruined stone arches', 'woodland trail through ancient ruins', 'forest path through overgrown stone arches',
+  'ruined stone archway in a forest clearing', 'forest trail through mossy ruins', 'sunken forest path through ruined arches',
+];
+const RANDOM_LEVEL_TIMES = [
+  ['at sunset', 'at dusk', 'in warm golden evening light'],
+  ['under a cold moon', 'on a moonlit night', 'under starry midnight skies'],
+  ['in fresh winter snow', 'in frosty snow', 'in icy winter frost'],
+  ['in autumn amber light', 'through autumn maples', 'in fall leaves'],
+  ['at dawn', 'at sunrise', 'in misty morning light'],
+];
+
+export function randomPrompt(mode = 'creature', { avoid = [], rng = Math.random } = {}) {
+  const pick = (arr) => arr[Math.floor(rng() * arr.length)];
+  const skip = new Set((avoid || []).filter(Boolean));
+  let last = '';
+  for (let attempt = 0; attempt < 16; attempt++) {
+    let prompt;
+    if (mode === 'level') {
+      prompt = `build me a ${pick(RANDOM_LEVEL_PLACES)} ${pick(pick(RANDOM_LEVEL_TIMES))}`;
+    } else {
+      const useCustom = rng() < 0.2;
+      const base = useCustom ? pick(RANDOM_CUSTOM_BASES) : pick(RANDOM_LIB_BASES);
+      const words = [];
+      const hasSize = rng() < 0.32;
+      if (hasSize) words.push(pick(['tiny', 'small', 'giant', 'huge']));
+      else if (rng() < 0.15) words.push(pick(['baby', 'young']));
+      if (rng() < 0.72) words.push(pick(RANDOM_COLORS));
+      if (rng() < 0.35) words.push(pick(RANDOM_AURAS));
+      words.push(base);
+      const phrase = words.join(' ');
+      const article = /^[aeiou]/i.test(words[0]) ? 'an' : 'a';
+      let tail = '';
+      if (!useCustom && rng() < 0.55) tail += ` with ${pick(RANDOM_FEATURES)}`;
+      if (rng() < 0.3) tail += `, ${pick(RANDOM_MOODS)}`;
+      prompt = `${article} ${phrase}${tail}`;
+    }
+    last = prompt;
+    if (skip.has(prompt)) continue;
+    const rec = parsePrompt(prompt);
+    if (rec.kind === (mode === 'level' ? 'level' : 'creature')) return prompt;
+  }
+  return last;
+}
+
 // ------------------------------------------------------------------ size and mood traits
 const SIZE_TRAITS = [
   { re: W('tiny|teeny|mini|miniature|micro|wee|pocket|pygmy'), mul: 0.68, label: 'Tiny', prefix: 'Tiny' },
@@ -1045,6 +1266,7 @@ const FEMALE_NAMES = {
 
 function applyTraits(rec, p) {
   if (!rec || rec.kind === 'level') return rec;
+  applyNovelTraits(rec, p);
   const size = detectSize(p);
   if (size) {
     rec.sizeLabel = size.label;
@@ -1108,13 +1330,19 @@ export function parsePrompt(rawPrompt) {
   if (W('robot\\s*dog|robot\\s*hound|robot\\s*puppy|robot\\s*wolf|robot\\s*cat|robo[-\\s]?dog|robo[-\\s]?puppy|cyber\\s*hound|cyber\\s*dog|mech\\s*hound|mech\\s*dog|clockwork\\s*hound|robot\\s*pet').test(p)) return applyTraits(customRecipe('robot', prompt, p, hash), p);
   if (W('robot|robotic|mech|mecha|android|gynoid|fembot|droid|automaton|clockwork|bot|cyborg|humanoid|machine\\s*man|man\\s*machine').test(p)) return applyTraits(customRecipe('android', prompt, p, hash), p);
 
-  // 3) library species and close relatives
+  // 3) prompt-invented creatures (griffins, krakens and other new names)
+  const novel = novelRecipe(prompt, p, hash);
+  if (novel) { novel.prompt = prompt; return applyTraits(novel, p); }
+
+  // 3b) library species and close relatives
   for (const rule of RULES) {
     if (rule.re.test(p)) {
       const rec = rule.make(prompt, p, hash);
       if (!rec) continue;
       rec.prompt = prompt;
       rec.seed = rec.seed ?? hash % 900 + 1;
+      // the full prompt picks the individual, so a new wording forges a new animal
+      if (rec.options) rec.options = { ...rec.options, seed: ((rec.options.seed ?? 1) * 131 + (hash >>> 0)) % 997 + 1 };
       return applyTraits(rec, p);
     }
   }

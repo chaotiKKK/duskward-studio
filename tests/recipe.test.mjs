@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePrompt, SUGGESTIONS } from '../src/creatures/recipe.js';
+import { parsePrompt, randomPrompt, SUGGESTIONS } from '../src/creatures/recipe.js';
 
 const cases = [
   // library favourites and traits
@@ -178,4 +178,44 @@ test('levels still parse when no creature is named', () => {
   const rec = parsePrompt('build me a forest path through ruined stone arches at sunset');
   assert.equal(rec.kind, 'level');
   assert.equal(rec.preset, 'sunset');
+});
+
+test('randomPrompt forges many different valid creatures and avoids repeats', () => {
+  const seen = new Set();
+  for (let i = 0; i < 120; i++) {
+    const prompt = randomPrompt('creature', { avoid: [...seen] });
+    assert.ok(prompt && !seen.has(prompt), prompt);
+    seen.add(prompt);
+    const rec = parsePrompt(prompt);
+    assert.equal(rec.kind, 'creature', prompt);
+    assert.ok(rec.species || rec.custom, prompt);
+    assert.ok(!rec.fallback, prompt);
+  }
+  assert.ok(seen.size === 120);
+});
+
+test('randomPrompt builds valid levels', () => {
+  for (let i = 0; i < 15; i++) {
+    const prompt = randomPrompt('level');
+    const rec = parsePrompt(prompt);
+    assert.equal(rec.kind, 'level', prompt);
+  }
+});
+
+test('prompts can forge new creature names and prompt-driven traits', () => {
+  const griffin = parsePrompt('a griffin');
+  assert.equal(griffin.name, 'Griffin');
+  assert.equal(griffin.species, 'eagle');
+  assert.equal(griffin.novel, true);
+  const hydra = parsePrompt('a hydra');
+  assert.equal(hydra.name, 'Hydra');
+  assert.equal(hydra.custom, 'dragon');
+  assert.equal(hydra.novel, true);
+  const fox = parsePrompt('a teal fox with long ears and a bushy tail');
+  assert.match(fox.name, /Teal/);
+  assert.ok(fox.options.overrides.ear > 1);
+  assert.ok(fox.options.overrides.tailBrush > 1);
+  const a = parsePrompt('a friendly fox');
+  const b = parsePrompt('a sleepy fox');
+  assert.notEqual(a.options.seed, b.options.seed);
 });

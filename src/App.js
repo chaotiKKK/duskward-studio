@@ -1,6 +1,6 @@
 import { StudioWorld } from './studio/StudioWorld.js';
 import { LevelWorld, LEVEL_PRESETS, POND } from './level/LevelWorld.js';
-import { parsePrompt, HERO_PROMPT, SUGGESTIONS, levelFromPreset } from './creatures/recipe.js';
+import { randomPrompt, HERO_PROMPT, levelFromPreset } from './creatures/recipe.js';
 import { createAdapter, clipLabel, fmt } from './creatures/Adapter.js';
 import { idleClipId } from './creatures/clips.js';
 import { buildPlan } from './creatures/plan.js';
@@ -663,10 +663,8 @@ export class App extends RenderMixin {
     const s = this.state;
     if (s.building || s.playLoading) return;
     const isLevel = s.tab === 'levels';
-    const pool = SUGGESTIONS.filter((p) => parsePrompt(p).kind === (isLevel ? 'level' : 'creature'));
     const cur = isLevel ? (s.levelRecipe?.prompt || '') : (s.recipe?.prompt || '');
-    const options = pool.filter((p) => p !== cur);
-    const pick = options[Math.floor(Math.random() * options.length)] || pool[0];
+    const pick = randomPrompt(isLevel ? 'level' : 'creature', { avoid: [cur, ...this.getRecent()] });
     if (pick) this.submitPrompt(pick);
   }
 
