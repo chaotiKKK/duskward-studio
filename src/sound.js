@@ -23,4 +23,4 @@ export function playBeep(freq = 440, dur = 0.06, vol = 0.05, type = 'square') {
 
 export function stepSound() { playBeep(180, 0.04, 0.03, 'triangle'); }
 export function jumpSound() { playBeep(520, 0.1, 0.06, 'sine'); }
-export function attackSound() { playBeep(260, 0.08, 0.06, 'sawtooth'); }
+export function attackSound(power = 1) { playBeep(260, 0.08, 0.04 + 0.04 * power, 'sawtooth'); }

@@ -103,6 +103,12 @@ export function buildCreature(cfg = {}) {
     attack: (horns !== 'none' ? 1.4 : 1.0) + (arms > 0 ? 0.2 : 0),
   };
   creature._stats.speed = Math.min(2.2, creature._stats.speed);
+  // Wire stats into clip speeds so legs affect walk/run speed.
+  if (Array.isArray(creature.clips)) {
+    for (const c of creature.clips) {
+      if (c.kind === 'move') c.speed = (c.speed || 1.4) * creature._stats.speed;
+    }
+  }
   creature._bodyRadius = bodySize * 0.575;
   creature._legLength = bodySize * 0.9;
   creature.name = name;

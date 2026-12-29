@@ -55,6 +55,8 @@ export class ModularCreature extends CustomCreature {
     this._tailAngle += this._tailVel * dt;
     if (tail) tail.rotation.z = this._tailAngle;
 
+    const statSpeed = (this._stats && this._stats.speed) || 1;
+    const statAttack = (this._stats && this._stats.attack) || 1;
     if (clip === 'idle') {
       if (body) body.position.y = this._baseBodyY + Math.sin(t * 2) * 0.02;
       if (head) head.rotation.x = Math.sin(t * 1.5) * 0.05;
@@ -63,7 +65,7 @@ export class ModularCreature extends CustomCreature {
       for (const w of wings) w.rotation.z = Math.sin(t * 2.5) * 0.15;
       for (const h of horns) h.rotation.x = Math.sin(t * 1.1) * 0.03;
     } else if (clip === 'walk') {
-      const speed = 6;
+      const speed = 6 * statSpeed;
       if (body) body.position.y = this._baseBodyY + Math.abs(Math.sin(t * speed)) * 0.05;
       legs.forEach((l, i) => {
         const phase = (i % 2 === 0) ? 0 : Math.PI;
@@ -76,7 +78,7 @@ export class ModularCreature extends CustomCreature {
       for (const w of wings) w.rotation.z = Math.sin(t * speed * 2) * 0.25;
       if (head) head.rotation.x = Math.sin(t * speed * 0.5) * 0.08;
     } else if (clip === 'run') {
-      const speed = 10;
+      const speed = 10 * statSpeed;
       if (body) body.position.y = this._baseBodyY + Math.abs(Math.sin(t * speed)) * 0.08;
       legs.forEach((l, i) => {
         const phase = (i % 2 === 0) ? 0 : Math.PI;
@@ -109,11 +111,11 @@ export class ModularCreature extends CustomCreature {
       const p = Math.min(1, this.clipTime / 0.9);
       const swing = Math.sin(p * Math.PI);
       if (body) body.position.y = this._baseBodyY + swing * 0.05;
-      for (const a of arms) a.rotation.x = -swing * 0.9;
+      for (const a of arms) a.rotation.x = -swing * 0.9 * statAttack;
       for (const l of legs) l.rotation.x = swing * 0.15;
       if (head) head.rotation.x = -swing * 0.15;
       for (const w of wings) w.rotation.z = swing * 0.3;
-      if (this.clipTime < 0.05) attackSound();
+      if (this.clipTime < 0.05) attackSound(statAttack);
     } else if (clip === 'rest') {
       if (body) body.position.y = this._baseBodyY - 0.15;
       for (const l of legs) l.rotation.x = 0.6;
@@ -126,7 +128,7 @@ export class ModularCreature extends CustomCreature {
       if (head) { head.rotation.x = -open * 0.3; head.scale.setScalar(1 + open * 0.1); }
       if (body) body.position.y = this._baseBodyY + open * 0.03;
       for (const w of wings) w.rotation.z = open * 0.4;
-      if (this.clipTime < 0.05) attackSound();
+      if (this.clipTime < 0.05) attackSound(statAttack);
     }
 
     // Per-leg foot IK: each foot follows the terrain height under it.

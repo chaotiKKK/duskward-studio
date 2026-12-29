@@ -307,8 +307,9 @@ export class Adapter {
       const c = this.clipMap.get(id);
       if (!c) return null;
       this.creature.setClip(id, { restart: c.kind === 'action' });
-      if (id === 'fly') this._physVy = 8;
-      else if (id === 'jump') this._physVy = 6.5;
+      const jumpStat = (this.creature && this.creature._stats && this.creature._stats.jump) || 1;
+      if (id === 'fly') this._physVy = 8 * jumpStat;
+      else if (id === 'jump') this._physVy = 6.5 * jumpStat;
       return c;
     }
     const a = this.animal;
@@ -359,8 +360,9 @@ export class Adapter {
     if (name === 'jump' && this.creature._hasWings && this.clipMap && this.clipMap.has('fly')) action = 'fly';
     const c = this.clipMap.get(action);
     if (c) { this.creature.setClip(action, { restart: true }); this.currentClip = action; this.clock = 0; }
-    if (action === 'fly') this._physVy = 8;
-    else if (action === 'jump') this._physVy = 6.5;
+    const jumpStat = (this.creature && this.creature._stats && this.creature._stats.jump) || 1;
+    if (action === 'fly') this._physVy = 8 * jumpStat;
+    else if (action === 'jump') this._physVy = 6.5 * jumpStat;
     return Promise.resolve('done');
   }
 
