@@ -76,8 +76,14 @@ export class Adapter {
       this.buildLibraryOverlay();
       this.applyStage('final');
     } else {
-      const Cls = CUSTOM_CLASSES[rec.custom];
-      const c = new Cls(rec.options || {});
+      let c;
+      if (rec.custom === 'modular') {
+        const { buildCreature } = await import('../creatures/builder.js');
+        c = buildCreature(rec.options || {});
+      } else {
+        const Cls = CUSTOM_CLASSES[rec.custom];
+        c = new Cls(rec.options || {});
+      }
       this.creature = c;
       this.group.add(c.root);
       this.clips = c.clips.map((cl) => ({ ...cl }));

@@ -781,8 +781,14 @@ export class App extends RenderMixin {
     const saved = this.state.savedCreatures || [];
     body.innerHTML = `
       <div class="creator-grid">
+        <label>Mode
+          <select id="cr-mode">
+            <option value="prompt">Prompt (species)</option>
+            <option value="parts">Parts (modular)</option>
+          </select>
+        </label>
         <label>Name <input id="cr-name" type="text" value="My creature" maxlength="40"></label>
-        <label>Base animal
+        <label>Base animal
           <select id="cr-base">
             <option value="fox">Fox</option>
             <option value="wolf">Wolf</option>
@@ -846,7 +852,22 @@ export class App extends RenderMixin {
             <option value="insect">Insect</option>
           </select>
         </label>
-        <label>Hooves <input id="cr-hooves" type="checkbox"></label>
+        <label>Arms
+          <select id="cr-arms">
+            <option value="0">0</option>
+            <option value="2">2</option>
+            <option value="4">4</option>
+            <option value="6">6</option>
+          </select>
+        </label>
+        <label>Tail
+          <select id="cr-tail">
+            <option value="none">None</option>
+            <option value="short">Short</option>
+            <option value="long">Long</option>
+          </select>
+        </label>
+        <label>Hooves <input id="cr-hooves" type="checkbox"></label>
         <label>Chemistry
           <select id="cr-chem">
             <option value="carbon">Carbon-hydrogen</option>
@@ -889,7 +910,7 @@ export class App extends RenderMixin {
     if (size && sizeVal) size.addEventListener('input', () => { sizeVal.textContent = Number(size.value).toFixed(1); this.maybeLiveForge(); });
     const live = this.$('#cr-live');
     if (live) live.addEventListener('change', () => this.maybeLiveForge());
-    for (const id of ['cr-name','cr-base','cr-coat','cr-color','cr-horns','cr-wings','cr-hooves','cr-chem','cr-behavior','cr-style']) {
+    for (const id of ['cr-name','cr-base','cr-coat','cr-color','cr-horns','cr-wings','cr-hooves','cr-chem','cr-behavior','cr-style','cr-mode','cr-arms','cr-tail']) {
       const el = this.$('#' + id);
       if (el) el.addEventListener('change', () => this.maybeLiveForge());
       if (el && (el.tagName === 'INPUT' && el.type === 'text')) el.addEventListener('input', () => this.maybeLiveForge());
@@ -945,7 +966,31 @@ export class App extends RenderMixin {
     };
   }
 
+  readPartsConfig() {
+    const val = (id) => (this.$('#' + id) ? this.$('#' + id).value : '');
+    const num = (id) => Number(val(id)) || 0;
+    return {
+      name: val('cr-name') || 'Creature',
+      color: val('cr-color') || 'brown',
+      surface: val('cr-coat') || 'fur',
+      bodySize: num('cr-size') || 1,
+      legs: num('cr-legs') || 4,
+      arms: num('cr-arms') || 0,
+      wings: val('cr-wings') || 'none',
+      horns: val('cr-horns') || 'none',
+      tail: val('cr-tail') || 'none',
+    };
+  }
+
   forgeCreator() {
+    const mode = this.$('#cr-mode') ? this.$('#cr-mode').value : 'prompt';
+    if (mode === 'parts') {
+      const cfg = this.readPartsConfig();
+      this.closeCreator();
+      const rec = { source: 'custom', custom: 'modular', name: cfg.name, prompt: 'modular creature', options: cfg };
+      this.buildCreature(rec);
+      return;
+    }
     const cfg = this.readCreatorConfig();
     const prompt = creatorPrompt(cfg);
     this.closeCreator();
