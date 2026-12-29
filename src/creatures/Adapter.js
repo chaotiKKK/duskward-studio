@@ -391,6 +391,13 @@ export class Adapter {
       // Terrain collision: clamp to ground plane.
       if (this._physY <= 0) { this._physY = 0; this._physVy = 0; }
       this.creature.root.position.set(this._targetX, this._physY, this._targetZ);
+      // Damage trigger: entering water/hazards.
+      if (this._physY < -0.1 && this.creature && typeof this.creature.takeHit === 'function') {
+        if (!this._lastHit || (this.clock - this._lastHit) > 1.0) {
+          this._lastHit = this.clock;
+          this.creature.takeHit(10);
+        }
+      }
       this.creature.update(dt);
       return;
     }

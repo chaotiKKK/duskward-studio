@@ -579,6 +579,7 @@ export class RenderMixin {
             <span>Shards <b id="play-shards">0/${this.levelWorld.shardTotal || 0}</b></span>
             <span>Time <b id="play-timer">0.0 s</b></span>
             <span>Best <b id="play-best">${best ? `${best.time.toFixed(1)} s` : '—'}</b></span>
+            <span id="play-health-wrap" style="display:none">HP <b id="play-health">100</b></span>
           </div>
         </div>
         <button class="play-exit" type="button" data-action="exit-play">${ico('close')} Exit play <span class="key" style="height:18px;min-width:20px;font-size:9px">Esc</span></button>
@@ -630,6 +631,17 @@ export class RenderMixin {
     if (tmEl) {
       const txt = `${lw.runElapsed().toFixed(1)} s`;
       if (tmEl.textContent !== txt) tmEl.textContent = txt;
+    }
+    const hpWrap = this.$('#play-health-wrap');
+    const hpEl = this.$('#play-health');
+    if (a && a.kind === 'custom' && a.creature && typeof a.creature._health === 'number') {
+      if (hpWrap) hpWrap.style.display = '';
+      if (hpEl) {
+        const txt = `${Math.round(a.creature._health)}`;
+        if (hpEl.textContent !== txt) hpEl.textContent = txt;
+      }
+    } else if (hpWrap) {
+      hpWrap.style.display = 'none';
     }
   }
 

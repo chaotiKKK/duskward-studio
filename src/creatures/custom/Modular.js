@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CustomCreature } from './base.js';
+import { stepSound, jumpSound, attackSound } from '../../sound.js';
 
 export class ModularCreature extends CustomCreature {
   constructor({ parts = {}, clips = [], ...rest } = {}) {
@@ -9,9 +10,22 @@ export class ModularCreature extends CustomCreature {
       { id: 'run', label: 'Run', kind: 'move', speed: 2.6, gait: 'run' },
       { id: 'jump', label: 'Jump', kind: 'action', action: 'jump', duration: 0.8 },
       { id: 'fly', label: 'Fly', kind: 'action', action: 'fly', duration: 1.2 },
+      { id: 'attack', label: 'Attack', kind: 'action', action: 'attack', duration: 0.9 },
+      { id: 'rest', label: 'Rest', kind: 'action', action: 'rest', duration: 3.0 },
+      { id: 'roar', label: 'Roar', kind: 'action', action: 'roar', duration: 1.0 },
     ], ...rest });
     this.parts = parts;
     this._idleT = 0;
+    this._stepTimer = 0;
+    this._prevClip = null;
+    this._stats = { speed: 1, jump: 1, attack: 1 };
+    this._health = 100;
+    this._maxHealth = 100;
+    this._hitTimer = 0;
+    this.takeHit = (amount = 10) => {
+      this._health = Math.max(0, this._health - amount);
+      this._hitTimer = 0.4;
+    };
     this._tailAngle = 0;
     this._tailVel = 0;
     this._lookTarget = new THREE.Vector3(0, 0, 1);
@@ -91,6 +105,28 @@ export class ModularCreature extends CustomCreature {
       for (const w of wings) w.rotation.z = Math.sin(p * 8) * 0.5;
       if (tail) tail.rotation.z = Math.sin(p * 3) * 0.15;
       if (head) head.rotation.x = -0.05;
+    } else if (clip === 'attack') {
+      const p = Math.min(1, this.clipTime / 0.9);
+      const swing = Math.sin(p * Math.PI);
+      if (body) body.position.y = this._baseBodyY + swing * 0.05;
+      for (const a of arms) a.rotation.x = -swing * 0.9;
+      for (const l of legs) l.rotation.x = swing * 0.15;
+      if (head) head.rotation.x = -swing * 0.15;
+      for (const w of wings) w.rotation.z = swing * 0.3;
+      if (this.clipTime < 0.05) attackSound();
+    } else if (clip === 'rest') {
+      if (body) body.position.y = this._baseBodyY - 0.15;
+      for (const l of legs) l.rotation.x = 0.6;
+      for (const a of arms) a.rotation.x = 0.3;
+      if (head) head.rotation.x = 0.2;
+      if (tail) tail.rotation.z = 0.1;
+    } else if (clip === 'roar') {
+      const p = Math.min(1, this.clipTime / 1.0);
+      const open = Math.sin(p * Math.PI);
+      if (head) { head.rotation.x = -open * 0.3; head.scale.setScalar(1 + open * 0.1); }
+      if (body) body.position.y = this._baseBodyY + open * 0.03;
+      for (const w of wings) w.rotation.z = open * 0.4;
+      if (this.clipTime < 0.05) attackSound();
     }
 
     // Per-leg foot IK: each foot follows the terrain height under it.
@@ -111,6 +147,33 @@ export class ModularCreature extends CustomCreature {
         }
       }
     }
+
+    // Flinch on hit.
+    if (this._hitTimer > 0) {
+      this._hitTimer = Math.max(0, this._hitTimer - dt);
+      const f = this._hitTimer / 0.4;
+      if (body) body.scale.setScalar(1 - 0.08 * f);
+      if (head) head.rotation.x = -0.3 * f;
+    } else if (body) {
+      body.scale.setScalar(1);
+    }
+
+    // Footstep sounds on walk/run.
+    if (clip === 'walk' || clip === 'run') {
+      this._stepTimer += dt;
+      const interval = clip === 'run' ? 0.22 : 0.35;
+      if (this._stepTimer >= interval) {
+        this._stepTimer = 0;
+        stepSound();
+      }
+    } else {
+      this._stepTimer = 0;
+    }
+    // Jump sound on transition into jump/fly.
+    if (clip !== this._prevClip && (clip === 'jump' || clip === 'fly')) {
+      jumpSound();
+    }
+    this._prevClip = clip;
 
     // Eye tracking: head turns toward look target.
     if (head && this._lookTarget) {

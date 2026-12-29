@@ -97,6 +97,12 @@ export function buildCreature(cfg = {}) {
   creature.parts = parts;
   creature._hasWings = parts.wings.length > 0;
   creature._bodySize = bodySize;
+  creature._stats = {
+    speed: 0.8 + Math.min(12, legs) * 0.06,
+    jump: (parts.wings.length > 0 ? 1.3 : 1.0) + (legs >= 6 ? 0.1 : 0),
+    attack: (horns !== 'none' ? 1.4 : 1.0) + (arms > 0 ? 0.2 : 0),
+  };
+  creature._stats.speed = Math.min(2.2, creature._stats.speed);
   creature._bodyRadius = bodySize * 0.575;
   creature._legLength = bodySize * 0.9;
   creature.name = name;
