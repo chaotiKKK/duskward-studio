@@ -15,25 +15,25 @@ export function surfaceMat(color, surface = 'fur') {
 }
 
 export function bodyGeo(size = 1) {
-  const g = new THREE.SphereGeometry(size * 0.5, 24, 16);
-  g.scale(1.1, 0.85, 1.0);
+  const g = new THREE.SphereGeometry(size * 0.5, 40, 28);
+  g.scale(1.15, 0.82, 1.05);
   return g;
 }
 
 export function headGeo(size = 0.45) {
-  const g = new THREE.SphereGeometry(size, 20, 14);
-  g.scale(1.0, 0.9, 0.95);
+  const g = new THREE.SphereGeometry(size, 32, 22);
+  g.scale(1.0, 0.88, 0.92);
   return g;
 }
 
 export function legGeo(length = 1, thickness = 0.12) {
-  const g = new THREE.CylinderGeometry(thickness, thickness * 0.7, length, 12);
+  const g = new THREE.CylinderGeometry(thickness * 0.75, thickness * 1.05, length, 18, 6);
   g.translate(0, -length / 2, 0);
   return g;
 }
 
 export function armGeo(length = 0.8, thickness = 0.1) {
-  const g = new THREE.CylinderGeometry(thickness, thickness * 0.7, length, 10);
+  const g = new THREE.CylinderGeometry(thickness * 0.7, thickness * 1.0, length, 16, 5);
   g.translate(0, -length / 2, 0);
   return g;
 }
@@ -41,15 +41,15 @@ export function armGeo(length = 0.8, thickness = 0.1) {
 export function wingGeo(span = 1.2) {
   const shape = new THREE.Shape();
   shape.moveTo(0, 0);
-  shape.quadraticCurveTo(span * 0.4, span * 0.25, span * 0.9, 0);
-  shape.quadraticCurveTo(span * 0.4, -span * 0.15, 0, 0);
-  const g = new THREE.ExtrudeGeometry(shape, { depth: 0.04, bevelEnabled: false });
+  shape.quadraticCurveTo(span * 0.35, span * 0.22, span * 0.85, 0.05);
+  shape.quadraticCurveTo(span * 0.4, -span * 0.12, 0, 0);
+  const g = new THREE.ExtrudeGeometry(shape, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 2 });
   g.rotateY(Math.PI / 2);
   return g;
 }
 
 export function hornGeo(length = 0.4, thickness = 0.06) {
-  const g = new THREE.ConeGeometry(thickness, length, 8);
+  const g = new THREE.ConeGeometry(thickness, length, 16, 6);
   g.translate(0, length / 2, 0);
   return g;
 }
@@ -57,11 +57,11 @@ export function hornGeo(length = 0.4, thickness = 0.06) {
 export function tailGeo(length = 1, thickness = 0.1) {
   const curve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0, 0),
-    new THREE.Vector3(0, 0.1, length * 0.4),
-    new THREE.Vector3(0, -0.1, length * 0.8),
-    new THREE.Vector3(0, -0.2, length),
+    new THREE.Vector3(0, 0.08, length * 0.35),
+    new THREE.Vector3(0, -0.06, length * 0.7),
+    new THREE.Vector3(0, -0.15, length),
   ]);
-  const g = new THREE.TubeGeometry(curve, 12, thickness, 8, false);
+  const g = new THREE.TubeGeometry(curve, 24, thickness, 12, false);
   return g;
 }
 
