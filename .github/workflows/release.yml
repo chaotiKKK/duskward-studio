@@ -84,6 +84,56 @@ jobs:
       - name: Build Windows installer
         run: npm run electron:build
 
+      - name: Verify Windows artifacts
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.test.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = "release/Duskward-Studio-Setup-$env:VERSION.exe"
+          $latest = 'release/latest.yml'
+          if (-not (Test-Path $exe)) {
+            Write-Host "::error::Windows installer not found: $exe"
+            exit 1
+          }
+          if (-not (Test-Path $latest)) {
+            Write-Host "::error::latest.yml not found: $latest"
+            exit 1
+          }
+
+          $sig = Get-AuthenticodeSignature -FilePath $exe
+          # The certificate is self-signed, so UnknownError is expected on the runner.
+          if ($null -eq $sig.SignerCertificate -or $sig.Status -notin @('Valid', 'UnknownError')) {
+            Write-Host "::error::Windows installer signature check failed (status: $($sig.Status))."
+            exit 1
+          }
+          Write-Host "Installer signature: $($sig.Status), signer: $($sig.SignerCertificate.Subject), thumbprint: $($sig.SignerCertificate.Thumbprint)"
+
+          $content = Get-Content -Raw -Path $latest
+          $versionMatch = [regex]::Match($content, '(?m)^version:\s*[''"]?([^''"\r\n]+?)[''"]?\s*$')
+          if (-not $versionMatch.Success) {
+            Write-Host '::error::latest.yml has no version.'
+            exit 1
+          }
+          $ymlVersion = $versionMatch.Groups[1].Value
+          if ($ymlVersion -ne $env:VERSION) {
+            Write-Host "::error::latest.yml version $ymlVersion does not match expected version $env:VERSION."
+            exit 1
+          }
+
+          $sizeMatch = [regex]::Match($content, '(?m)^\s+size:\s*(\d+)\s*$')
+          if (-not $sizeMatch.Success) {
+            Write-Host '::error::latest.yml has no file size.'
+            exit 1
+          }
+          $ymlSize = [long]$sizeMatch.Groups[1].Value
+          $exeSize = (Get-Item $exe).Length
+          if ($ymlSize -ne $exeSize) {
+            Write-Host "::error::latest.yml size $ymlSize does not match installer size $exeSize."
+            exit 1
+          }
+          Write-Host "latest.yml: version $ymlVersion and size $ymlSize match the installer."
+
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v7
         with:
@@ -160,6 +210,65 @@ jobs:
           VERSION="${{ needs.test.outputs.version }}"
           cp android/app/build/outputs/apk/release/*.apk "release/Duskward.Studio-${VERSION}-release.apk"
           cp android/app/build/outputs/bundle/release/*.aab "release/Duskward.Studio-${VERSION}-release.aab"
+
+      - name: Verify Android artifacts
+        env:
+          VERSION: ${{ needs.test.outputs.version }}
+        run: |
+          set -euo pipefail
+          APK="release/Duskward.Studio-${VERSION}-release.apk"
+          AAB="release/Duskward.Studio-${VERSION}-release.aab"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          if [[ ! -x "$BUILD_TOOLS/apksigner" || ! -x "$BUILD_TOOLS/aapt2" ]]; then
+            BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+          fi
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          AAPT2="$BUILD_TOOLS/aapt2"
+          if [[ ! -x "$APKSIGNER" || ! -x "$AAPT2" ]]; then
+            echo "::error::apksigner or aapt2 not found in $BUILD_TOOLS"
+            exit 1
+          fi
+
+          BADGING="$("$AAPT2" dump badging "$APK")"
+          VERSION_NAME="$(printf '%s\n' "$BADGING" | sed -n "s/^package: .*versionName='\([^']*\)'.*/\1/p" | head -n 1)"
+          VERSION_CODE="$(printf '%s\n' "$BADGING" | sed -n "s/^package: .*versionCode='\([^']*\)'.*/\1/p" | head -n 1)"
+          EXPECTED_CODE="$(sed -n 's/^[[:space:]]*versionCode[[:space:]]\+\([0-9]\+\).*/\1/p' android/app/build.gradle | head -n 1)"
+          if [[ -z "$EXPECTED_CODE" ]]; then
+            echo '::error::Could not read versionCode from android/app/build.gradle.'
+            exit 1
+          fi
+          if [[ "$VERSION_NAME" != "$VERSION" ]]; then
+            echo "::error::APK versionName '$VERSION_NAME' does not match expected version '$VERSION'."
+            exit 1
+          fi
+          if [[ "$VERSION_CODE" != "$EXPECTED_CODE" ]]; then
+            echo "::error::APK versionCode '$VERSION_CODE' does not match build.gradle versionCode '$EXPECTED_CODE'."
+            exit 1
+          fi
+          echo "APK version: $VERSION_NAME (versionCode $VERSION_CODE)"
+
+          if ! APKSIGNER_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK" 2>&1)"; then
+            printf '%s\n' "$APKSIGNER_OUTPUT"
+            echo '::error::APK signature verification failed.'
+            exit 1
+          fi
+          if printf '%s\n' "$APKSIGNER_OUTPUT" | grep -q 'Signer #1 certificate DN: CN=Android Debug'; then
+            echo '::error::APK is signed with the debug certificate.'
+            exit 1
+          fi
+          echo 'APK signature verified.'
+
+          if ! JARSIGNER_OUTPUT="$(jarsigner -J-Duser.language=en -J-Duser.country=US -verify "$AAB" 2>&1)"; then
+            printf '%s\n' "$JARSIGNER_OUTPUT"
+            echo '::error::AAB signature verification failed.'
+            exit 1
+          fi
+          if ! printf '%s\n' "$JARSIGNER_OUTPUT" | grep -q 'jar verified'; then
+            printf '%s\n' "$JARSIGNER_OUTPUT"
+            echo '::error::AAB is not signed or its signature is not verified.'
+            exit 1
+          fi
+          echo 'AAB signature verified.'
 
       - name: Upload Android artifacts
         uses: actions/upload-artifact@v7
