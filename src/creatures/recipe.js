@@ -1287,6 +1287,12 @@ function applyTraits(rec, p) {
     rec.mood = mood.id;
     rec.moodLabel = mood.label;
   }
+  const COLOR_MAP = { red: '#c0392b', blue: '#2980b9', green: '#27ae60', yellow: '#f1c40f', orange: '#e67e22', purple: '#8e44ad', pink: '#e91e8c', white: '#ecf0f1', black: '#2c3e50', grey: '#7f8c8d', gray: '#7f8c8d', brown: '#7a5230', gold: '#d4af37', silver: '#bdc3c7', cyan: '#1abc9c', teal: '#16a085' };
+  if (!rec.colorOverride) {
+    for (const [w, hex] of Object.entries(COLOR_MAP)) {
+      if (new RegExp('\\b' + w + '\\b', 'i').test(p)) { rec.colorOverride = hex; break; }
+    }
+  }
   const female = FEMALE_RE.test(p) && !MALE_RE.test(p);
   if (female) {
     rec.female = true;

@@ -96,8 +96,9 @@ export class Adapter {
       };
       this.stats = { ...c.stats, strands: 0, bones: c.stats.joints };
       this.group.add(this.overlay);
-      this.applyStage('final');
+    this.applyStage('final');
     }
+    if (rec.colorOverride) this.applyColorOverride(rec.colorOverride);
     return this;
   }
 
@@ -341,6 +342,23 @@ export class Adapter {
     const c = this.clipMap.get(name);
     if (c) { this.creature.setClip(name, { restart: true }); this.currentClip = name; this.clock = 0; }
     return Promise.resolve('done');
+  }
+
+  applyColorOverride(hex) {
+    const color = new THREE.Color(hex);
+    const skip = (name) => /eye|claw|tooth|tongue|nose|hoof|horn/i.test(name || '');
+    this.group.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      if (skip(o.name) || skip(o.material?.name)) return;
+      const geo = o.geometry;
+      const verts = geo?.attributes?.position?.count || 0;
+      // Tint only substantial meshes (body/coat); skip tiny parts like eyes/claws.
+      if (verts < 200) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (m && m.color) m.color.copy(color);
+      }
+    });
   }
 
   update(dt) {
