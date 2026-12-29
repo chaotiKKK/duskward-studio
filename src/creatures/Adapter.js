@@ -86,6 +86,7 @@ export class Adapter {
       }
       this.creature = c;
       this.group.add(c.root);
+      this._physY = 0; this._physVy = 0; this._targetX = 0; this._targetZ = 0;
       this.clips = c.clips.map((cl) => ({ ...cl }));
       c.clips.forEach((cl) => this.clipMap.set(cl.id, cl));
       this.currentClip = idleClipId(this.clips);
@@ -331,10 +332,9 @@ export class Adapter {
       this.animal.follow(pos, vel, { heading });
       return;
     }
-    // Keep the creature on or above the ground plane (simple gravity clamp).
-    const groundY = 0;
-    const y = Math.max(groundY, pos.y);
-    this.creature.root.position.set(pos.x, y, pos.z);
+    // Store horizontal target; vertical motion is integrated in update() with gravity.
+    this._targetX = pos.x;
+    this._targetZ = pos.z;
     this.creature.root.rotation.y = heading;
   }
 
@@ -367,6 +367,11 @@ export class Adapter {
   update(dt) {
     this.clock += dt;
     if (this.kind === 'custom') {
+      const GRAVITY = 14;
+      this._physVy -= GRAVITY * dt;
+      this._physY += this._physVy * dt;
+      if (this._physY <= 0) { this._physY = 0; this._physVy = 0; }
+      this.creature.root.position.set(this._targetX, this._physY, this._targetZ);
       this.creature.update(dt);
       return;
     }

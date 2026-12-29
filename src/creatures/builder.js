@@ -37,7 +37,7 @@ export function buildCreature(cfg = {}) {
 
   // Legs
   const legCount = Math.max(0, Math.min(12, legs));
-  const legRadius = bodySize * 0.42;
+  const legRadius = bodySize * 0.62;
   for (let i = 0; i < legCount; i++) {
     const angle = (i / Math.max(1, legCount)) * Math.PI * 2;
     const leg = new THREE.Mesh(legGeo(bodySize * 0.9, bodySize * 0.08), mat);
@@ -53,7 +53,7 @@ export function buildCreature(cfg = {}) {
     const side = i % 2 === 0 ? -1 : 1;
     const idx = Math.floor(i / 2);
     const arm = new THREE.Mesh(armGeo(bodySize * 0.7, bodySize * 0.07), mat);
-    arm.position.set(side * bodySize * 0.5, bodySize * 0.7 + idx * 0.15, 0);
+    arm.position.set(side * bodySize * 0.62, bodySize * 0.7 + idx * 0.15, 0);
     arm.rotation.z = side * 0.3;
     group.add(arm);
     parts.arms.push(arm);
