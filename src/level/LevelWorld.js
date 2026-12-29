@@ -3,6 +3,7 @@ import * as U from '../creatures/custom/utils.js';
 import { DEFAULT_QUALITY } from '../quality.js';
 import { pickPlayAction } from '../creatures/moods.js';
 import { idleClipId } from '../creatures/clips.js';
+import { buildCreature } from '../creatures/builder.js';
 
 export const LEVEL_PRESETS = {
   sunset: {
@@ -766,7 +767,7 @@ export class LevelWorld {
   layoutHazards(swimmer) {
     // Clean up previous hazards.
     if (this.hazardGroup) { this.scene.remove(this.hazardGroup); this.hazardGroup = null; }
-    for (const e of this.enemies) this.scene.remove(e.group);
+    for (const e of this.enemies) { this.scene.remove(e.group); e.creature?.dispose?.(); }
     this.hazards = []; this.enemies = [];
     if (swimmer) return;
     const group = new THREE.Group();
@@ -786,25 +787,16 @@ export class LevelWorld {
     }
     this.scene.add(group);
     this.hazardGroup = group;
-    // One enemy creature that chases the player.
-    const enemyGroup = new THREE.Group();
-    const body = new THREE.Mesh(
-      new THREE.SphereGeometry(0.5, 12, 8),
-      new THREE.MeshStandardMaterial({ color: 0x882244, emissive: 0x220011, roughness: 0.5 })
-    );
-    body.position.y = 0.5;
-    enemyGroup.add(body);
-    // Attack indicator: a forward spike that lunges on attack.
-    const spike = new THREE.Mesh(
-      new THREE.ConeGeometry(0.18, 0.7, 6),
-      new THREE.MeshStandardMaterial({ color: 0xff5566, emissive: 0x440011, roughness: 0.4 })
-    );
-    spike.position.set(0, 0.5, -0.6);
-    spike.rotation.x = Math.PI / 2;
-    enemyGroup.add(spike);
+    // One enemy creature that chases the player: a real fierce modular creature.
+    const enemyCreature = buildCreature({
+      name: 'Enemy', color: '#b0233a', surface: 'scales',
+      bodySize: 1, legs: 4, arms: 2, wings: 'none', horns: 'large', tail: 'long',
+    });
+    enemyCreature.setClip('walk');
+    const enemyGroup = enemyCreature.root;
     enemyGroup.position.set(pathX(0) + 4, groundHeight(pathX(0) + 4, 0), 0);
     this.scene.add(enemyGroup);
-    this.enemies.push({ group: enemyGroup, body, spike, speed: 1.6, radius: 0.9, cooldown: 0, attackTimer: 0 });
+    this.enemies.push({ group: enemyGroup, creature: enemyCreature, speed: 1.6, radius: 1.1, attackTimer: 0, mood: 'fierce' });
   }
 
   // Real elapsed run time, independent of the clamped simulation step.
@@ -856,7 +848,7 @@ export class LevelWorld {
 
   clearPlayCreature() {
     if (this.hazardGroup) { this.scene.remove(this.hazardGroup); this.hazardGroup = null; }
-    for (const e of this.enemies) this.scene.remove(e.group);
+    for (const e of this.enemies) { this.scene.remove(e.group); e.creature?.dispose?.(); }
     this.hazards = []; this.enemies = [];
     if (this.adapter) this.scene.remove(this.adapter.group);
     this.adapter = null;
@@ -950,23 +942,21 @@ export class LevelWorld {
         e.group.position.z += (dz / d) * e.speed * dt;
       }
       e.group.position.y = groundHeight(e.group.position.x, e.group.position.z);
-      // Attack animation: lunge when close.
+      // Attack animation: play the attack clip, then return to walk.
       if (e.attackTimer > 0) {
         e.attackTimer = Math.max(0, e.attackTimer - dt);
-        const t = 1 - e.attackTimer / 0.35;
-        const lunge = Math.sin(t * Math.PI) * 0.6;
-        e.spike.position.z = -0.6 - lunge;
-        e.body.scale.setScalar(1 + 0.15 * Math.sin(t * Math.PI));
-      } else {
-        e.spike.position.z = -0.6;
-        e.body.scale.setScalar(1);
+        if (e.attackTimer <= 0 && e.creature) e.creature.setClip('walk');
+      } else if (e.creature) {
+        e.creature.setClip('walk');
       }
       // Face the player.
       if (d > 0.01) e.group.rotation.y = Math.atan2(dx, dz);
+      if (e.creature) e.creature.update(dt);
       if (d < e.radius && this.adapter && this.adapter.creature && typeof this.adapter.creature.takeHit === 'function') {
         if (!e._lastHit || (this.clock - e._lastHit) > 1.0) {
           e._lastHit = this.clock;
-          e.attackTimer = 0.35;
+          e.attackTimer = 0.9;
+          if (e.creature) e.creature.setClip('attack', { restart: true });
           this.adapter.creature.takeHit(20);
           // Knockback: push player away from enemy.
           if (d > 0.01) {
