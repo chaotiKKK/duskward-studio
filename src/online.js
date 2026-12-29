@@ -1,6 +1,6 @@
 import { firebaseEnabled, auth, db } from './firebase.js';
 import { signInAnonymously, onAuthStateChanged } from 'firebase/auth';
-import { collection, addDoc, getDocs, query, where, limit, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, getDocs, query, where, limit, serverTimestamp, deleteDoc, updateDoc, doc } from 'firebase/firestore';
 
 export function isOnlineEnabled() {
   return firebaseEnabled && !!auth && !!db && typeof navigator !== 'undefined' && navigator.onLine;
@@ -45,6 +45,29 @@ export async function fetchPublicCreatures(max = 40) {
   const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
   rows.sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
   return rows;
+}
+
+export async function deleteCreatureOnline(id) {
+  if (!isOnlineEnabled() || !id) return false;
+  const user = await ensureSignedIn();
+  if (!user) return false;
+  try { await deleteDoc(doc(db, 'creatures', id)); return true; }
+  catch (_) { return false; }
+}
+
+export async function updateCreatureOnline(id, cfg) {
+  if (!isOnlineEnabled() || !id) return false;
+  const user = await ensureSignedIn();
+  if (!user) return false;
+  try {
+    await updateDoc(doc(db, 'creatures', id), {
+      name: (cfg && cfg.name) || 'Creature',
+      prompt: (cfg && cfg.prompt) || '',
+      config: cfg || {},
+      isPublic: true,
+    });
+    return true;
+  } catch (_) { return false; }
 }
 
 export async function syncLocalCreatures(list) {

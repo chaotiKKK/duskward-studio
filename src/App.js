@@ -12,7 +12,7 @@ import * as C from './constants.js';
 import { AdaptiveQuality, QUALITY_LEVELS, detectStartTier } from './quality.js';
 import { buildShareUrl } from './challenge.js';
 import { setupUpdater, handleUpdateClick } from './updates.js';
-import { isOnlineEnabled, ensureSignedIn, saveCreatureOnline, fetchPublicCreatures, syncLocalCreatures } from './online.js';
+import { isOnlineEnabled, ensureSignedIn, saveCreatureOnline, fetchPublicCreatures, syncLocalCreatures, deleteCreatureOnline, updateCreatureOnline, getCurrentUser } from './online.js';
 import { pickMoodAction } from './creatures/moods.js';
 const { esc, sleep, LOGO, ICONS, ico, TOOL_DEFS, HERO_CARDS, LEVEL_ROW_DEFS, FX_PRESETS, GIZMO, DEFAULT_LOADING_TEXT } = C;
 
@@ -35,7 +35,7 @@ export class App extends RenderMixin {
       qualityMode: 'auto', qualityTier: 'high', qualityFps: 60, qualityTick: 0,
       update: { status: 'idle', version: '', percent: 0, url: '' },
       creatorOpen: false, savedCreatures: [],
-      hallOpen: false, hallCreatures: [], hallLoading: false,
+      hallOpen: false, hallCreatures: [], hallLoading: false, editingRemoteId: null,
       recording: null, exportingGLB: false,
     };
     this.studioAdapter = null;
@@ -241,6 +241,8 @@ export class App extends RenderMixin {
         case 'hall': this.toggleHall(); break;
         case 'hall-close': this.closeHall(); break;
         case 'hall-load': this.loadHallCreature(parseInt(t.dataset.idx, 10)); break;
+        case 'hall-edit': this.editHallCreature(parseInt(t.dataset.idx, 10)); break;
+        case 'hall-delete': this.deleteHallCreature(parseInt(t.dataset.idx, 10)); break;
         case 'hall-share': this.shareCurrentCreature(); break;
         case 'hall-refresh': this.refreshHall(); break;
         case 'surprise': this.surpriseMe(); break;
@@ -1110,11 +1112,13 @@ export class App extends RenderMixin {
       body.innerHTML = '<p class="summary">Loading…</p>';
       return;
     }
-    const items = (this.state.hallCreatures || []).map((c, i) => `
-      <div class="saved-item">
-        <span><b>${esc(c.name || 'Creature')}</b> <small style="color:#8c93a5">by ${esc(c.ownerName || 'Anonymous')}</small></span>
-        <button class="chip" type="button" data-action="hall-load" data-idx="${i}">Load</button>
-      </div>`).join('');
+    const me = getCurrentUser() ? getCurrentUser().uid : null;
+    const items = (this.state.hallCreatures || []).map((c, i) => {
+      const owned = me && c.ownerId === me;
+      const btns = `<button class="chip" type="button" data-action="hall-load" data-idx="${i}">Load</button>` +
+        (owned ? ` <button class="chip" type="button" data-action="hall-edit" data-idx="${i}">Edit</button> <button class="chip" type="button" data-action="hall-delete" data-idx="${i}">Delete</button>` : '');
+      return `<div class="saved-item"><span><b>${esc(c.name || 'Creature')}</b> <small style="color:#8c93a5">by ${esc(c.ownerName || 'Anonymous')}</small></span>${btns}</div>`;
+    }).join('');
     body.innerHTML = `
       <div class="creator-actions">
         <button class="cta-btn" type="button" data-action="hall-refresh">Refresh</button>
@@ -1127,14 +1131,43 @@ export class App extends RenderMixin {
     const list = this.state.hallCreatures || [];
     const c = list[idx];
     if (!c) return;
+    this.state.editingRemoteId = null;
     this.closeHall();
     if (c.config && c.config.prompt) this.submitPrompt(c.config.prompt);
     else if (c.prompt) this.submitPrompt(c.prompt);
+  }
+  async editHallCreature(idx) {
+    const list = this.state.hallCreatures || [];
+    const c = list[idx];
+    if (!c) return;
+    const me = getCurrentUser() ? getCurrentUser().uid : null;
+    if (!me || c.ownerId !== me) { this.showToast('You can only edit your own creatures.', 2400); return; }
+    this.state.editingRemoteId = c.id;
+    this.closeHall();
+    if (c.config && c.config.prompt) this.submitPrompt(c.config.prompt);
+    else if (c.prompt) this.submitPrompt(c.prompt);
+    this.showToast('Editing shared creature. Share again to update.', 3000);
+  }
+  async deleteHallCreature(idx) {
+    const list = this.state.hallCreatures || [];
+    const c = list[idx];
+    if (!c) return;
+    const me = getCurrentUser() ? getCurrentUser().uid : null;
+    if (!me || c.ownerId !== me) { this.showToast('You can only delete your own creatures.', 2400); return; }
+    const ok = await deleteCreatureOnline(c.id);
+    if (ok) { this.showToast('Deleted from Hall of Fame.', 2400); await this.refreshHall(); }
+    else this.showToast('Could not delete. Check connection.', 2400);
   }
   async shareCurrentCreature() {
     const s = this.state;
     if (!s.recipe) { this.showToast('Forge a creature first.'); return; }
     if (!isOnlineEnabled()) { this.showToast('Online sharing is off. Configure Firebase first.'); return; }
+    if (s.editingRemoteId) {
+      const ok = await updateCreatureOnline(s.editingRemoteId, s.recipe);
+      if (ok) { this.showToast('Shared creature updated.', 3000); s.editingRemoteId = null; await this.refreshHall(); }
+      else this.showToast('Could not update. Check connection.', 3000);
+      return;
+    }
     const id = await saveCreatureOnline(s.recipe, { isPublic: true });
     if (id) { this.showToast('Shared to Hall of Fame.', 3000); await this.refreshHall(); }
     else this.showToast('Could not share. Check connection.', 3000);
