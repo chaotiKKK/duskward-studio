@@ -332,9 +332,7 @@ export class Adapter {
       return;
     }
     // Keep the creature on or above the ground plane.
-    const groundY = 0;
-    const y = Math.max(groundY, pos.y);
-    this.creature.root.position.set(pos.x, y, pos.z);
+    this.creature.root.position.set(pos.x, Math.max(0, pos.y), pos.z);
     this.creature.root.rotation.y = heading;
   }
 

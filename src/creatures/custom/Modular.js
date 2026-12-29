@@ -37,18 +37,18 @@ export class ModularCreature extends CustomCreature {
       });
       if (head) head.rotation.x = Math.sin(t * speed * 0.5) * 0.08;
     }
-    // Runtime self-collision: push legs out of the body sphere.
-    const bodyCenter = new THREE.Vector3(0, (body ? body.position.y : this._baseBodyY), 0);
+    // Runtime self-collision: pull legs back out of the body sphere.
+    const bodyY = body ? body.position.y : this._baseBodyY;
     const legLen = this._legLength || 0.9;
-    const bodyR = this._bodyRadius || 0.5;
-    const legThick = (this._bodySize || 1) * 0.08;
-    const limit = bodyR + legThick;
+    const limit = (this._bodyRadius || 0.5) + (this._bodySize || 1) * 0.08;
+    const mid = new THREE.Vector3();
     for (const l of legs) {
-      for (let iter = 0; iter < 4; iter++) {
-        const mid = new THREE.Vector3(0, -legLen * 0.5, 0).applyQuaternion(l.quaternion).add(l.position);
-        const d = mid.distanceTo(bodyCenter);
-        if (d >= limit) break;
-        // reduce swing magnitude
+      for (let i = 0; i < 4; i++) {
+        mid.set(0, -legLen * 0.5, 0).applyQuaternion(l.quaternion).add(l.position);
+        const dx = mid.x;
+        const dy = mid.y - bodyY;
+        const dz = mid.z;
+        if (Math.sqrt(dx * dx + dy * dy + dz * dz) >= limit) break;
         l.rotation.x *= 0.5;
       }
     }
