@@ -10,14 +10,13 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  test:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -28,80 +27,123 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Determine version
+        id: version
+        run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG_VERSION="${GITHUB_REF_NAME#v}"
+            if [[ "$TAG_VERSION" != "$PKG_VERSION" ]]; then
+              echo "::error::Tag v$TAG_VERSION does not match package.json version $PKG_VERSION. Bump the version files before tagging."
+              exit 1
+            fi
+          fi
+          echo "version=$PKG_VERSION" >> "$GITHUB_OUTPUT"
+          echo "Building version $PKG_VERSION"
+
       - name: Run unit tests
         run: npm test
 
       - name: Run browser tests
         run: npm run test:browser
 
-      - name: Determine version
-        id: version
-        run: |
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            VERSION="${GITHUB_REF_NAME#v}"
-          else
-            VERSION=$(node -p "require('./package.json').version")
-          fi
-          PATCH="${VERSION##*.}"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "version_code=$PATCH" >> "$GITHUB_OUTPUT"
-          echo "Building version $VERSION (versionCode $PATCH)"
+      - name: Build web
+        run: npm run build
 
-      - name: Bump versions
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: |
-          VERSION="${{ steps.version.outputs.version }}"
-          VCODE="${{ steps.version.outputs.version_code }}"
-          npm version "$VERSION" --no-git-tag-version
-          sed -i -E "s/versionCode [0-9]+/versionCode $VCODE/" android/app/build.gradle
-          sed -i -E "s/versionName \"[^\"]*\"/versionName \"$VERSION\"/" android/app/build.gradle
-          sed -i -E "s/(Duskward Studio )[0-9]+\.[0-9]+\.[0-9]+/\1$VERSION/" store/google-play/listing.md
-          sed -i -E "s/(Duskward\.Studio-)[0-9]+\.[0-9]+\.[0-9]+(-release\.aab)/\1$VERSION\2/" store/google-play/listing.md
+  windows:
+    needs: test
+    runs-on: windows-latest
+    env:
+      WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
+      WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Commit version bump
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add package.json package-lock.json android/app/build.gradle store/google-play/listing.md
-          if git diff --cached --quiet; then echo "No changes to commit"; exit 0; fi
-          git commit -m "Bump version to ${{ steps.version.outputs.version }} [skip ci]"
-          git push origin HEAD:master || echo "Push failed; continuing"
-        continue-on-error: true
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
 
       - name: Build web
         run: npm run build
 
       - name: Set up Windows signing
-        if: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 != '' }}
+        if: env.WINDOWS_CERTIFICATE_BASE64 != ''
+        shell: pwsh
         run: |
-          echo "${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}" | base64 --decode > /tmp/windows-sign.pfx
-          echo "CSC_LINK=/tmp/windows-sign.pfx" >> "$GITHUB_ENV"
-          echo "CSC_KEY_PASSWORD=${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}" >> "$GITHUB_ENV"
+          $pfx = Join-Path $env:RUNNER_TEMP 'windows-sign.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE_BASE64))
+          Add-Content -Path $env:GITHUB_ENV -Value "CSC_LINK=$pfx"
+          Add-Content -Path $env:GITHUB_ENV -Value "CSC_KEY_PASSWORD=$env:WINDOWS_CERTIFICATE_PASSWORD"
 
-      - name: Build Windows
+      - name: Build Windows installer
         run: npm run electron:build
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: |
+            release/Duskward-Studio-Setup-*.exe
+            release/Duskward-Studio-Setup-*.exe.blockmap
+            release/latest.yml
+          if-no-files-found: error
+
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web
+        run: npm run build
 
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+          java-version: '21'
 
       - name: Set up Android signing
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
         run: |
           mkdir -p .signing
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > .signing/android-release.jks
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > .signing/android-release.jks
           cat > android/keystore.properties <<EOF
           storeFile=../.signing/android-release.jks
-          storePassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
-          keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          keyPassword=$ANDROID_KEY_PASSWORD
           EOF
+
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER="$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n 1)"
+          fi
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-37.0" "build-tools;36.0.0" "platform-tools"
 
       - name: Capacitor sync
         run: npx cap sync android
@@ -115,12 +157,31 @@ jobs:
       - name: Stage Android artifacts
         run: |
           mkdir -p release
-          VERSION="${{ steps.version.outputs.version }}"
-          cp android/app/build/outputs/apk/release/*.apk "release/Duskward.Studio-${VERSION}-release.apk" 2>/dev/null || true
-          cp android/app/build/outputs/bundle/release/*.aab "release/Duskward.Studio-${VERSION}-release.aab" 2>/dev/null || true
+          VERSION="${{ needs.test.outputs.version }}"
+          cp android/app/build/outputs/apk/release/*.apk "release/Duskward.Studio-${VERSION}-release.apk"
+          cp android/app/build/outputs/bundle/release/*.aab "release/Duskward.Studio-${VERSION}-release.aab"
+
+      - name: Upload Android artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release
+          path: |
+            release/Duskward.Studio-*-release.apk
+            release/Duskward.Studio-*-release.aab
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
 
       - name: Create GitHub release
-        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
