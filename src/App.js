@@ -237,6 +237,7 @@ export class App extends RenderMixin {
         case 'creator-save': this.saveCreator(); break;
         case 'creator-load': this.loadSavedCreature(parseInt(t.dataset.idx, 10)); break;
         case 'creator-delete': this.deleteSavedCreature(parseInt(t.dataset.idx, 10)); break;
+        case 'creator-surprise': this.surpriseCreator(); break;
         case 'hall': this.toggleHall(); break;
         case 'hall-close': this.closeHall(); break;
         case 'hall-load': this.loadHallCreature(parseInt(t.dataset.idx, 10)); break;
@@ -798,6 +799,20 @@ export class App extends RenderMixin {
             <option value="eagle">Eagle</option>
             <option value="snake">Snake</option>
             <option value="spider">Spider</option>
+            <option value="robot">Robot</option>
+            <option value="alien">Alien</option>
+            <option value="butterfly">Butterfly</option>
+            <option value="ufo">UFO</option>
+          </select>
+        </label>
+        <label>Style
+          <select id="cr-style">
+            <option value="normal">Normal</option>
+            <option value="goofy">Goofy</option>
+            <option value="mutant">Mutant</option>
+            <option value="tiny">Tiny but fierce</option>
+            <option value="giant">Giant</option>
+            <option value="undead">Undead</option>
           </select>
         </label>
         <label>Legs <span id="cr-legs-val">4</span>
@@ -853,6 +868,7 @@ export class App extends RenderMixin {
       <div class="creator-actions">
         <button class="cta-btn" type="button" data-action="creator-forge">Forge creature</button>
         <button class="cta-btn secondary" type="button" data-action="creator-save">Save recipe</button>
+        <button class="cta-btn secondary" type="button" data-action="creator-surprise">Surprise me</button>
         <label class="creator-live"><input id="cr-live" type="checkbox"> Live preview</label>
       </div>
       <div class="section-title"><span>Saved creatures</span><small>${saved.length}</small></div>
@@ -873,7 +889,7 @@ export class App extends RenderMixin {
     if (size && sizeVal) size.addEventListener('input', () => { sizeVal.textContent = Number(size.value).toFixed(1); this.maybeLiveForge(); });
     const live = this.$('#cr-live');
     if (live) live.addEventListener('change', () => this.maybeLiveForge());
-    for (const id of ['cr-name','cr-base','cr-coat','cr-color','cr-horns','cr-wings','cr-hooves','cr-chem','cr-behavior']) {
+    for (const id of ['cr-name','cr-base','cr-coat','cr-color','cr-horns','cr-wings','cr-hooves','cr-chem','cr-behavior','cr-style']) {
       const el = this.$('#' + id);
       if (el) el.addEventListener('change', () => this.maybeLiveForge());
       if (el && (el.tagName === 'INPUT' && el.type === 'text')) el.addEventListener('input', () => this.maybeLiveForge());
@@ -885,6 +901,28 @@ export class App extends RenderMixin {
     if (!live || !live.checked) return;
     if (this._liveForgeTimer) clearTimeout(this._liveForgeTimer);
     this._liveForgeTimer = setTimeout(() => { this.forgeCreator(); }, 250);
+  }
+
+  surpriseCreator() {
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const set = (id, v) => { const el = this.$('#' + id); if (el) el.value = v; };
+    set('cr-name', pick(['Gizmo', 'Bloop', 'Zorblax', 'Pip', 'Noodle', 'Grimble', 'Wobble', 'Snork', 'Fuzz', 'Clunk']));
+    set('cr-base', pick(['fox', 'dragon', 'spider', 'frog', 'robot', 'alien', 'butterfly', 'snake', 'shark', 'eagle']));
+    set('cr-legs', pick(['2', '4', '6', '8', '10', '12']));
+    set('cr-coat', pick(['fur', 'hair', 'scales', 'feathers', 'none']));
+    set('cr-color', pick(['red', 'blue', 'green', 'purple', 'orange', 'pink', 'grey', 'gold', 'black', 'white']));
+    set('cr-horns', pick(['none', 'small', 'large']));
+    set('cr-wings', pick(['none', 'bat', 'bird', 'insect']));
+    const hooves = this.$('#cr-hooves'); if (hooves) hooves.checked = Math.random() < 0.3;
+    set('cr-chem', pick(['carbon', 'sulfur', 'silicon', 'ammonia', 'phosphorus']));
+    set('cr-behavior', pick(['passive', 'friendly', 'curious', 'aggressive']));
+    set('cr-style', pick(['goofy', 'mutant', 'tiny', 'giant', 'undead', 'normal']));
+    const size = this.$('#cr-size'); if (size) size.value = (0.5 + Math.random() * 1.5).toFixed(1);
+    const legsVal = this.$('#cr-legs-val'); if (legsVal) legsVal.textContent = this.$('#cr-legs').value;
+    const sizeVal = this.$('#cr-size-val'); if (sizeVal) sizeVal.textContent = Number(this.$('#cr-size').value).toFixed(1);
+    this.maybeLiveForge();
+    const live = this.$('#cr-live'); if (live && !live.checked) { live.checked = true; }
+    this.forgeCreator();
   }
 
   readCreatorConfig() {
@@ -903,6 +941,7 @@ export class App extends RenderMixin {
       hooves: checked('cr-hooves'),
       chemistry: val('cr-chem'),
       behavior: val('cr-behavior'),
+      style: val('cr-style'),
     };
   }
 

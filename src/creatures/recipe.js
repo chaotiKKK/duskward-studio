@@ -1364,7 +1364,14 @@ export function parsePrompt(rawPrompt) {
   if (W('bird|fowl|poultry').test(p)) return generic('crow', 'Crow', 'Corvus brachyrhynchos', { variant: 'american' }, 'Closest match in the procedural bestiary: a crow.');
   if (W('reptile|amphibian').test(p)) return generic('snake', 'Corn snake', 'Pantherophis guttatus', { variant: 'corn' }, 'Closest match in the procedural bestiary: a corn snake.');
   if (W('pet|animal|mammal').test(p)) return generic('dog', 'Dog', 'Canis lupus familiaris', { variant: 'retriever' }, 'Closest match in the procedural bestiary: a dog.');
-  const rec = lib({ species: 'fox', name: 'Red fox', latin: 'Vulpes vulpes', options: { seed: (hash % 800) + 1, quality: 'high', variant: 'red' }, blurb: 'Closest match in the procedural bestiary: a red fox.' });
+  let variant = 'red';
+  if (W('silver|grey|gray|white|snow|pale|ash|smoke').test(p)) variant = 'silver';
+  else if (W('cross').test(p)) variant = 'cross';
+  else if (W('dark|black|urban|night|shadow').test(p)) variant = 'urban';
+  const words = p.split(/[^a-z]+/).filter(Boolean);
+  const noun = words.find((w) => w.length > 2 && !W('a|an|the|make|me|build|create|small|tiny|big|giant|large|huge').test(w)) || 'creature';
+  const name = noun.charAt(0).toUpperCase() + noun.slice(1);
+  const rec = lib({ species: 'fox', name, latin: 'Vulpes vulpes', options: { seed: (hash % 800) + 1, quality: 'high', variant }, blurb: `Closest match in the procedural bestiary: a ${variant} fox (no exact species matched "${prompt}").` });
   rec.prompt = prompt; rec.fallback = true;
   return applyTraits(rec, p);
 }
@@ -1384,6 +1391,7 @@ export function creatorPrompt(cfg) {
   const chemColor = { carbon: '', sulfur: 'yellow', silicon: 'grey', ammonia: 'pale green', phosphorus: 'glowing green' }[c.chemistry] || '';
   const chemWord = { carbon: '', sulfur: 'sulfurous', silicon: 'crystalline', ammonia: 'ammoniac', phosphorus: 'phosphorescent' }[c.chemistry] || '';
   const behaviorMood = { passive: 'calm', friendly: 'friendly', curious: 'curious', aggressive: 'aggressive' }[c.behavior] || '';
+  const styleWord = { normal: '', goofy: 'goofy', mutant: 'mutant', tiny: 'tiny', giant: 'giant', undead: 'undead' }[c.style] || '';
   const parts = [];
   const color = c.color || chemColor;
   if (color) parts.push(color);
@@ -1399,6 +1407,7 @@ export function creatorPrompt(cfg) {
   else if (sz && sz < 0.9) parts.push('small');
   else if (sz && sz > 1.4) parts.push('giant');
   else if (sz && sz > 1.1) parts.push('large');
+  if (styleWord) parts.push(styleWord);
   if (behaviorMood) parts.push(behaviorMood);
   return 'a ' + parts.join(' ');
 }

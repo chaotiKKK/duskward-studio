@@ -1,6 +1,6 @@
 import { firebaseEnabled, auth, db } from './firebase.js';
 import { signInAnonymously, onAuthStateChanged } from 'firebase/auth';
-import { collection, addDoc, getDocs, query, where, orderBy, limit, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, getDocs, query, where, limit, serverTimestamp } from 'firebase/firestore';
 
 export function isOnlineEnabled() {
   return firebaseEnabled && !!auth && !!db && typeof navigator !== 'undefined' && navigator.onLine;
@@ -40,9 +40,11 @@ export async function saveCreatureOnline(cfg, { isPublic = true } = {}) {
 
 export async function fetchPublicCreatures(max = 40) {
   if (!isOnlineEnabled()) return [];
-  const q = query(collection(db, 'creatures'), where('isPublic', '==', true), orderBy('createdAt', 'desc'), limit(max));
+  const q = query(collection(db, 'creatures'), where('isPublic', '==', true), limit(max));
   const snap = await getDocs(q);
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  rows.sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+  return rows;
 }
 
 export async function syncLocalCreatures(list) {
