@@ -14,13 +14,9 @@ export class ModularCreature extends CustomCreature {
     this._idleT = 0;
     this._tailAngle = 0;
     this._tailVel = 0;
-    this._ragdoll = false;
-    this._ragdollT = 0;
     this._lookTarget = new THREE.Vector3(0, 0, 1);
     this._hasWings = false;
   }
-
-  ragdoll() { this._ragdoll = true; this._ragdollT = 0; }
 
   update(dt) {
     super.update(dt);
@@ -35,17 +31,6 @@ export class ModularCreature extends CustomCreature {
     const wings = this.parts.wings || [];
     const horns = this.parts.horns || [];
     const bodyY = body ? body.position.y : this._baseBodyY;
-
-    // Ragdoll: limbs fall under gravity, no animation.
-    if (this._ragdoll) {
-      this._ragdollT += dt;
-      for (const l of [...legs, ...arms]) {
-        l.rotation.x += (Math.PI * 0.5 - l.rotation.x) * Math.min(1, dt * 4);
-        l.position.y -= 9.8 * dt * 0.5;
-      }
-      if (tail) tail.rotation.z += dt * 2;
-      return;
-    }
 
     // Tail spring: lags behind body bob.
     const targetTail = (clip === 'walk' || clip === 'run')
@@ -109,7 +94,7 @@ export class ModularCreature extends CustomCreature {
     }
 
     // Per-leg foot IK: each foot follows the ground height.
-    const grounded = this.root.position.y <= 0.05 && !this._ragdoll;
+    const grounded = this.root.position.y <= 0.05;
     if (grounded) {
       const legLen = this._legLength || 0.9;
       for (const l of legs) {

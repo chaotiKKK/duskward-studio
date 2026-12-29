@@ -362,10 +362,6 @@ export class Adapter {
     return Promise.resolve('done');
   }
 
-  ragdoll() {
-    if (this.kind === 'custom' && this.creature && typeof this.creature.ragdoll === 'function') this.creature.ragdoll();
-  }
-
   applyColorOverride(hex) {
     const color = new THREE.Color(hex);
     const skip = (name) => /eye|claw|tooth|tongue|nose|hoof|horn/i.test(name || '');
