@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CustomCreature } from './custom/base.js';
+import { ModularCreature } from './custom/Modular.js';
 import { surfaceMat, bodyGeo, headGeo, legGeo, armGeo, wingGeo, hornGeo, tailGeo } from './parts.js';
 
 export function buildCreature(cfg = {}) {
@@ -16,28 +16,36 @@ export function buildCreature(cfg = {}) {
     headSize = 0.45,
   } = cfg;
 
-  const creature = new CustomCreature({ size: 1 });
   const mat = surfaceMat(color, surface);
+  const creature = new ModularCreature({ size: 1 });
   const group = creature.model;
+
+  const parts = { legs: [], arms: [] };
 
   // Body
   const body = new THREE.Mesh(bodyGeo(bodySize), mat);
   body.position.set(0, bodySize * 0.5, 0);
   group.add(body);
+  parts.body = body;
+  creature._baseBodyY = bodySize * 0.5;
 
   // Head
   const head = new THREE.Mesh(headGeo(headSize), mat);
   head.position.set(0, bodySize * 0.5 + headSize * 0.9, bodySize * 0.45);
   group.add(head);
+  parts.head = head;
 
   // Legs
   const legCount = Math.max(0, Math.min(12, legs));
+  const legRadius = bodySize * 0.42;
   for (let i = 0; i < legCount; i++) {
     const angle = (i / Math.max(1, legCount)) * Math.PI * 2;
-    const r = bodySize * 0.45;
     const leg = new THREE.Mesh(legGeo(bodySize * 0.9, bodySize * 0.08), mat);
-    leg.position.set(Math.cos(angle) * r, bodySize * 0.4, Math.sin(angle) * r);
+    leg.position.set(Math.cos(angle) * legRadius, bodySize * 0.4, Math.sin(angle) * legRadius);
+    leg.rotation.y = -angle + Math.PI / 2;
+    leg.userData.phase = i * 0.5;
     group.add(leg);
+    parts.legs.push(leg);
   }
 
   // Arms
@@ -48,6 +56,7 @@ export function buildCreature(cfg = {}) {
     arm.position.set(side * bodySize * 0.5, bodySize * 0.7 + idx * 0.15, 0);
     arm.rotation.z = side * 0.3;
     group.add(arm);
+    parts.arms.push(arm);
   }
 
   // Wings
@@ -80,8 +89,10 @@ export function buildCreature(cfg = {}) {
     t.position.set(0, bodySize * 0.4, -bodySize * 0.5);
     t.rotation.x = 0.3;
     group.add(t);
+    parts.tail = t;
   }
 
+  creature.parts = parts;
   creature.name = name;
   creature.calcStats();
   creature.collectMeshes();
