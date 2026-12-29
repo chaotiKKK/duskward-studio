@@ -6,7 +6,6 @@ export class ModularCreature extends CustomCreature {
     super({ clips: clips.length ? clips : [
       { id: 'idle', label: 'Idle', kind: 'idle' },
       { id: 'walk', label: 'Walk', kind: 'move', speed: 1.4, gait: 'walk' },
-      { id: 'jump', label: 'Jump', kind: 'action', action: 'jump', duration: 0.8 },
     ], ...rest });
     this.parts = parts;
     this._idleT = 0;
@@ -28,13 +27,6 @@ export class ModularCreature extends CustomCreature {
       for (const l of legs) {
         l.rotation.x = Math.sin(t * 1.2 + (l.userData.phase || 0)) * 0.04;
       }
-    } else if (clip === 'jump') {
-      const p = Math.min(1, this.clipTime / 0.8);
-      const up = Math.sin(p * Math.PI);
-      if (body) body.position.y = this._baseBodyY + up * 0.35;
-      for (const l of legs) { l.rotation.x = -0.6 * up; }
-      if (tail) tail.rotation.z = Math.sin(p * Math.PI) * 0.1;
-      if (head) head.rotation.x = -0.1 * up;
     } else if (clip === 'walk') {
       const speed = 6;
       if (body) body.position.y = this._baseBodyY + Math.abs(Math.sin(t * speed)) * 0.05;
