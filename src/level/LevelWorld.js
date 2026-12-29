@@ -794,9 +794,17 @@ export class LevelWorld {
     );
     body.position.y = 0.5;
     enemyGroup.add(body);
+    // Attack indicator: a forward spike that lunges on attack.
+    const spike = new THREE.Mesh(
+      new THREE.ConeGeometry(0.18, 0.7, 6),
+      new THREE.MeshStandardMaterial({ color: 0xff5566, emissive: 0x440011, roughness: 0.4 })
+    );
+    spike.position.set(0, 0.5, -0.6);
+    spike.rotation.x = Math.PI / 2;
+    enemyGroup.add(spike);
     enemyGroup.position.set(pathX(0) + 4, groundHeight(pathX(0) + 4, 0), 0);
     this.scene.add(enemyGroup);
-    this.enemies.push({ group: enemyGroup, speed: 1.6, radius: 0.9, cooldown: 0 });
+    this.enemies.push({ group: enemyGroup, body, spike, speed: 1.6, radius: 0.9, cooldown: 0, attackTimer: 0 });
   }
 
   // Real elapsed run time, independent of the clamped simulation step.
@@ -942,10 +950,31 @@ export class LevelWorld {
         e.group.position.z += (dz / d) * e.speed * dt;
       }
       e.group.position.y = groundHeight(e.group.position.x, e.group.position.z);
+      // Attack animation: lunge when close.
+      if (e.attackTimer > 0) {
+        e.attackTimer = Math.max(0, e.attackTimer - dt);
+        const t = 1 - e.attackTimer / 0.35;
+        const lunge = Math.sin(t * Math.PI) * 0.6;
+        e.spike.position.z = -0.6 - lunge;
+        e.body.scale.setScalar(1 + 0.15 * Math.sin(t * Math.PI));
+      } else {
+        e.spike.position.z = -0.6;
+        e.body.scale.setScalar(1);
+      }
+      // Face the player.
+      if (d > 0.01) e.group.rotation.y = Math.atan2(dx, dz);
       if (d < e.radius && this.adapter && this.adapter.creature && typeof this.adapter.creature.takeHit === 'function') {
         if (!e._lastHit || (this.clock - e._lastHit) > 1.0) {
           e._lastHit = this.clock;
+          e.attackTimer = 0.35;
           this.adapter.creature.takeHit(20);
+          // Knockback: push player away from enemy.
+          if (d > 0.01) {
+            const k = 1.2;
+            pl.pos.x += (dx / d) * k;
+            pl.pos.z += (dz / d) * k;
+            pl.speed = 0;
+          }
         }
       }
     }
