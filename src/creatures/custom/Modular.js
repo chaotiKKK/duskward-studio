@@ -93,19 +93,20 @@ export class ModularCreature extends CustomCreature {
       if (head) head.rotation.x = -0.05;
     }
 
-    // Per-leg foot IK: each foot follows the ground height.
+    // Per-leg foot IK: each foot follows the terrain height under it.
     const grounded = this.root.position.y <= 0.05;
     if (grounded) {
       const legLen = this._legLength || 0.9;
+      const th = (typeof this.terrainHeight === 'function') ? this.terrainHeight : () => 0;
       for (const l of legs) {
         for (let it = 0; it < 3; it++) {
-          const pivotY = this.root.position.y + l.position.y;
-          const footY = pivotY - legLen * Math.cos(l.rotation.x);
-          const err = footY; // target ground Y = 0
+          const foot = new THREE.Vector3(0, -legLen, 0).applyQuaternion(l.quaternion).add(l.position);
+          foot.add(this.root.position);
+          const targetY = th(foot.x, foot.z);
+          const err = foot.y - targetY;
           if (Math.abs(err) < 0.005) break;
           const deriv = legLen * Math.sin(l.rotation.x);
-          const gain = 0.6;
-          l.rotation.x -= (err * gain) / Math.max(0.05, Math.abs(deriv));
+          l.rotation.x -= (err * 0.6) / Math.max(0.05, Math.abs(deriv));
           l.rotation.x = Math.max(-1.1, Math.min(1.1, l.rotation.x));
         }
       }

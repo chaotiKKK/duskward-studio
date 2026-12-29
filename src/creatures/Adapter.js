@@ -25,7 +25,8 @@ export function fmt(n) {
 }
 
 export class Adapter {
-  constructor(recipe) {
+  constructor(recipe, opts = {}) {
+    this._groundHeight = (opts && typeof opts.groundHeight === 'function') ? opts.groundHeight : ((x, z) => 0);
     this.recipe = recipe;
     this.kind = recipe.source === 'library' ? 'library' : 'custom';
     this.group = new THREE.Group();
@@ -85,6 +86,7 @@ export class Adapter {
         c = new Cls(rec.options || {});
       }
       this.creature = c;
+      if (this.creature) this.creature.terrainHeight = this._groundHeight;
       this.group.add(c.root);
       this._physY = 0; this._physVy = 0; this._targetX = 0; this._targetZ = 0;
       this.clips = c.clips.map((cl) => ({ ...cl }));
@@ -433,7 +435,7 @@ export class Adapter {
 const _m = new THREE.Matrix4();
 
 export async function createAdapter(recipe, opts) {
-  const a = new Adapter(recipe);
+  const a = new Adapter(recipe, opts);
   await a.init(opts);
   return a;
 }

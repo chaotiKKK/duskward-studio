@@ -1,6 +1,6 @@
 import * as C from './constants.js';
 const { esc } = C;
-import { POND } from './level/LevelWorld.js';
+import { POND, groundHeight } from './level/LevelWorld.js';
 import { parsePrompt, HERO_PROMPT, levelFromPreset } from './creatures/recipe.js';
 import { createAdapter } from './creatures/Adapter.js';
 import {
@@ -24,7 +24,7 @@ export class PlayMixin {
     const water = swimmer ? (x, z) => (Math.hypot(x - POND.x, z - POND.z) < POND.r ? POND.waterY : null) : null;
     let adapter;
     try {
-      adapter = await createAdapter(rec, { worker: true, water, onProgress: (m) => this.onBuildProgress(m) });
+      adapter = await createAdapter(rec, { worker: true, water, groundHeight, onProgress: (m) => this.onBuildProgress(m) });
     } catch (err) {
       console.error('[play] failed', err);
       s.playLoading = false;
