@@ -331,7 +331,10 @@ export class Adapter {
       this.animal.follow(pos, vel, { heading });
       return;
     }
-    this.creature.root.position.copy(pos);
+    // Keep the creature on or above the ground plane (simple gravity clamp).
+    const groundY = 0;
+    const y = Math.max(groundY, pos.y);
+    this.creature.root.position.set(pos.x, y, pos.z);
     this.creature.root.rotation.y = heading;
   }
 
