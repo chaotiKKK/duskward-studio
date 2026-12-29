@@ -93,6 +93,9 @@ export function buildCreature(cfg = {}) {
   }
 
   creature.parts = parts;
+  creature._bodySize = bodySize;
+  creature._bodyRadius = bodySize * 0.575;
+  creature._legLength = bodySize * 0.9;
   creature.name = name;
   creature.calcStats();
   creature.collectMeshes();
