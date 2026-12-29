@@ -305,6 +305,7 @@ export class Adapter {
       const c = this.clipMap.get(id);
       if (!c) return null;
       this.creature.setClip(id, { restart: c.kind === 'action' });
+      if (id === 'jump') this._physVy = 6.5;
       return c;
     }
     const a = this.animal;
@@ -344,6 +345,7 @@ export class Adapter {
     }
     const c = this.clipMap.get(name);
     if (c) { this.creature.setClip(name, { restart: true }); this.currentClip = name; this.clock = 0; }
+    if (name === 'jump') this._physVy = 6.5;
     return Promise.resolve('done');
   }
 
