@@ -3,6 +3,7 @@ const { esc } = C;
 import { POND, groundHeight } from './level/LevelWorld.js';
 import { parsePrompt, HERO_PROMPT, levelFromPreset } from './creatures/recipe.js';
 import { createAdapter } from './creatures/Adapter.js';
+import { toggleMuted, isMuted } from './sound.js';
 import {
   getDailyChallenge, getDailyResult, saveDailyResult, getBest, saveBest, creatureKey,
   todayKey, formatDailyDate, buildShareUrl, dailyCaption, createDailyCard,
@@ -68,6 +69,12 @@ export class PlayMixin {
     this.showToast('Back to the trailhead.');
   }
 
+
+  toggleMute() {
+    const muted = toggleMuted();
+    const btn = this.$('[data-action="toggle-mute"]');
+    if (btn) btn.textContent = muted ? 'Muted' : 'Sound';
+  }
 
   doPlayAction() {
     const s = this.state;

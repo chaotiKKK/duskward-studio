@@ -7,6 +7,7 @@ import { buildPlan } from './creatures/plan.js';
 import { RenderMixin } from './render.js';
 import { FlowMixin } from './flow.js';
 import { PlayMixin } from './play.js';
+import { toggleMuted, isMuted } from './sound.js';
 import { ExportMixin } from './export.js';
 import * as C from './constants.js';
 import { AdaptiveQuality, QUALITY_LEVELS, detectStartTier } from './quality.js';
@@ -220,6 +221,7 @@ export class App extends RenderMixin {
         case 'replay-level': this.startLevelReveal(); this.renderLeft(); this.renderStageChrome(); break;
         case 'enter-play': this.enterPlay(); break;
         case 'play-action': this.doPlayAction(); break;
+        case 'toggle-mute': this.toggleMute(); break;
         case 'exit-play': this.setTab('model'); break;
         case 'restart-play': this.restartPlay(); break;
         case 'capture': this.saveScreenshot(); break;

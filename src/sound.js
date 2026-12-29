@@ -1,4 +1,8 @@
 let ctx = null;
+let muted = false;
+export function setMuted(v) { muted = !!v; }
+export function isMuted() { return muted; }
+export function toggleMuted() { muted = !muted; return muted; }
 function getCtx() {
   if (ctx) return ctx;
   try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ctx = null; }
@@ -6,6 +10,7 @@ function getCtx() {
 }
 
 export function playBeep(freq = 440, dur = 0.06, vol = 0.05, type = 'square') {
+  if (muted) return;
   const c = getCtx();
   if (!c) return;
   try {

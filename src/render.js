@@ -590,6 +590,7 @@ export class RenderMixin {
         <span class="ctrl-hint"><span class="key">Shift</span> Sprint</span>
         <button class="play-action-btn rec-btn ${recActive ? 'recording' : ''}" type="button" data-action="record-play" ${recActive ? 'disabled' : ''} title="Record a short play clip">${ico('camera')} ${recActive ? 'Recording…' : 'Record'}</button>
         <button class="play-action-btn" type="button" data-action="play-action" title="Space">${ico('bolt')} ${esc(info.label)}</button>
+        <button class="play-action-btn" type="button" data-action="toggle-mute" title="Mute creature sounds">${ico('volume')} Sound</button>
         <span class="play-now">Now <b id="play-now-clip">Idle</b></span>
       </div>
       <div class="touch-pad" aria-label="Touch controls">
