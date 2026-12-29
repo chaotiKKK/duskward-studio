@@ -1377,3 +1377,28 @@ export function levelFromPreset(preset) {
 export function levelPresetSummary(preset) {
   return LEVEL_PRESETS.find((l) => l.id === preset) || LEVEL_PRESETS[0];
 }
+
+// ------------------------------------------------------------------ creature creator prompt
+export function creatorPrompt(cfg) {
+  const c = cfg || {};
+  const chemColor = { carbon: '', sulfur: 'yellow', silicon: 'grey', ammonia: 'pale green', phosphorus: 'glowing green' }[c.chemistry] || '';
+  const chemWord = { carbon: '', sulfur: 'sulfurous', silicon: 'crystalline', ammonia: 'ammoniac', phosphorus: 'phosphorescent' }[c.chemistry] || '';
+  const behaviorMood = { passive: 'calm', friendly: 'friendly', curious: 'curious', aggressive: 'aggressive' }[c.behavior] || '';
+  const parts = [];
+  const color = c.color || chemColor;
+  if (color) parts.push(color);
+  if (chemWord) parts.push(chemWord);
+  parts.push(c.base || 'fox');
+  if (c.coat && c.coat !== 'none') parts.push('with ' + c.coat);
+  if (c.horns && c.horns !== 'none') parts.push(c.horns + ' horns');
+  if (c.wings && c.wings !== 'none') parts.push(c.wings + ' wings');
+  if (c.hooves) parts.push('hooves');
+  if (c.legs && c.legs !== '4') parts.push(c.legs + ' legs');
+  const sz = Number(c.size);
+  if (sz && sz < 0.7) parts.push('tiny');
+  else if (sz && sz < 0.9) parts.push('small');
+  else if (sz && sz > 1.4) parts.push('giant');
+  else if (sz && sz > 1.1) parts.push('large');
+  if (behaviorMood) parts.push(behaviorMood);
+  return 'a ' + parts.join(' ');
+}

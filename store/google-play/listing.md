@@ -1,7 +1,7 @@
-# Google Play listing — Duskward Studio 1.0.15
+# Google Play listing — Duskward Studio 1.0.16
 
 Everything below is ready to paste into Play Console after the app is created.
-The signed Android App Bundle is `release/Duskward.Studio-1.0.15-release.aab`
+The signed Android App Bundle is `release/Duskward.Studio-1.0.16-release.aab`
 (local build output, not committed).
 
 ## App details
@@ -46,7 +46,7 @@ FEATURES
 • Automatic quality mode keeps play smooth on slower devices
 ```
 
-## What's new (release notes for 1.0.15)
+## What's new (release notes for 1.0.16)
 
 ```
 • Releases are now built and published by GitHub Actions on every version tag
@@ -155,7 +155,7 @@ Upload these before you submit:
 
 1. Create the app in Play Console with package name `com.duskward.studio`.
 2. Go to **Test and release → Production → Create new release**.
-3. Upload `release/Duskward.Studio-1.0.15-release.aab`.
+3. Upload `release/Duskward.Studio-1.0.16-release.aab`.
 4. Paste the release notes above under "What's new".
 5. Complete the store listing and forms, then submit for review.
 6. Google Play handles all future updates for Play installs. Keep the same upload key (`.signing/android-release.jks`) for every new bundle.

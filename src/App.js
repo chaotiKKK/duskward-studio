@@ -1,6 +1,6 @@
 import { StudioWorld } from './studio/StudioWorld.js';
 import { LevelWorld, LEVEL_PRESETS, POND } from './level/LevelWorld.js';
-import { randomPrompt, HERO_PROMPT, levelFromPreset } from './creatures/recipe.js';
+import { randomPrompt, HERO_PROMPT, levelFromPreset, creatorPrompt } from './creatures/recipe.js';
 import { createAdapter, clipLabel, fmt } from './creatures/Adapter.js';
 import { idleClipId } from './creatures/clips.js';
 import { buildPlan } from './creatures/plan.js';
@@ -12,6 +12,7 @@ import * as C from './constants.js';
 import { AdaptiveQuality, QUALITY_LEVELS, detectStartTier } from './quality.js';
 import { buildShareUrl } from './challenge.js';
 import { setupUpdater, handleUpdateClick } from './updates.js';
+import { isOnlineEnabled, ensureSignedIn, saveCreatureOnline, fetchPublicCreatures, syncLocalCreatures } from './online.js';
 import { pickMoodAction } from './creatures/moods.js';
 const { esc, sleep, LOGO, ICONS, ico, TOOL_DEFS, HERO_CARDS, LEVEL_ROW_DEFS, FX_PRESETS, GIZMO, DEFAULT_LOADING_TEXT } = C;
 
@@ -33,6 +34,8 @@ export class App extends RenderMixin {
       draft: '', heroDraft: '', toastTimer: 0, forgeSub: DEFAULT_LOADING_TEXT, forgeProgress: 0, forgeStep: 0,
       qualityMode: 'auto', qualityTier: 'high', qualityFps: 60, qualityTick: 0,
       update: { status: 'idle', version: '', percent: 0, url: '' },
+      creatorOpen: false, savedCreatures: [],
+      hallOpen: false, hallCreatures: [], hallLoading: false,
       recording: null, exportingGLB: false,
     };
     this.studioAdapter = null;
@@ -67,6 +70,8 @@ export class App extends RenderMixin {
 
     // boot: forge the hero creature
     this.$('#empty').classList.remove('show');
+    this.loadSavedCreatures();
+    if (isOnlineEnabled()) syncLocalCreatures(this.state.savedCreatures).then(() => this.persistSavedCreatures()).catch(() => {});
     this.renderAll();
     this.last = performance.now();
     requestAnimationFrame(this.frame);
@@ -100,6 +105,8 @@ export class App extends RenderMixin {
             <button class="tab-btn" role="tab" data-tab="levels">Levels</button>
             <button class="tab-btn" role="tab" data-tab="play">Play</button>
           </div>
+          <button class="icon-btn" type="button" data-action="creator" title="Create a creature" aria-label="Create a creature">${ico('plus')}</button>
+          <button class="icon-btn" type="button" data-action="hall" title="Hall of Fame" aria-label="Hall of Fame">${ico('spark')}</button>
           <button class="update-pill" id="update-pill" type="button" data-action="update" style="display:none"></button>
           <button class="icon-btn" type="button" data-action="capture" title="Save screenshot (P)" aria-label="Save screenshot">${ico('camera')}</button>
           <button class="icon-btn" type="button" data-action="share" title="Copy share link" aria-label="Copy share link">${ico('link')}</button>
@@ -165,6 +172,26 @@ export class App extends RenderMixin {
             <div class="empty-foot"><span>Procedural meshes</span><i></i><span>Live rigs &amp; IK</span><i></i><span>Fur, feathers &amp; scales in code</span><i></i><span>Playable levels</span></div>
           </div>
         </section>
+      </div>
+      <div class="creator-backdrop" id="creator-backdrop" style="display:none" data-action="creator-close"></div>
+      <div class="creator-modal" id="creator-modal" style="display:none" role="dialog" aria-label="Creature creator">
+        <div class="creator-card">
+          <div class="creator-head">
+            <span class="overline">Creature creator</span>
+            <button class="icon-btn" type="button" data-action="creator-close" aria-label="Close creator">${ico('close')}</button>
+          </div>
+          <div class="creator-body" id="creator-body"></div>
+        </div>
+      </div>
+      <div class="creator-backdrop" id="hall-backdrop" style="display:none" data-action="hall-close"></div>
+      <div class="creator-modal" id="hall-modal" style="display:none" role="dialog" aria-label="Hall of Fame">
+        <div class="creator-card">
+          <div class="creator-head">
+            <span class="overline">Hall of Fame</span>
+            <button class="icon-btn" type="button" data-action="hall-close" aria-label="Close">${ico('close')}</button>
+          </div>
+          <div class="creator-body" id="hall-body"></div>
+        </div>
       </div>`;
   }
 
@@ -204,6 +231,17 @@ export class App extends RenderMixin {
         case 'daily': this.startDailyChallenge(); break;
         case 'share-daily': this.shareDailyResult(); break;
         case 'update': handleUpdateClick(this); break;
+        case 'creator': this.toggleCreator(); break;
+        case 'creator-close': this.closeCreator(); break;
+        case 'creator-forge': this.forgeCreator(); break;
+        case 'creator-save': this.saveCreator(); break;
+        case 'creator-load': this.loadSavedCreature(parseInt(t.dataset.idx, 10)); break;
+        case 'creator-delete': this.deleteSavedCreature(parseInt(t.dataset.idx, 10)); break;
+        case 'hall': this.toggleHall(); break;
+        case 'hall-close': this.closeHall(); break;
+        case 'hall-load': this.loadHallCreature(parseInt(t.dataset.idx, 10)); break;
+        case 'hall-share': this.shareCurrentCreature(); break;
+        case 'hall-refresh': this.refreshHall(); break;
         case 'surprise': this.surpriseMe(); break;
         case 'fullscreen': this.toggleFullscreen(); break;
         case 'about': this.showToast('Duskward Studio — a procedural creature forge in pure three.js. No model, texture or animation files are loaded.', 4600); break;
@@ -360,7 +398,7 @@ export class App extends RenderMixin {
         KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
         ShiftLeft: 'sprint', ShiftRight: 'sprint',
       };
-      if (map[e.code]) { this.levelWorld.setKey(map[e.code], true); e.preventDefault(); return; }
+      if (map[e.code]) { this.levelWorld.setKey(map[e.code], true); this._kbDown = this._kbDown || new Set(); this._kbDown.add(map[e.code]); e.preventDefault(); return; }
       if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) this.doPlayAction(); return; }
       if (e.code === 'Escape') { e.preventDefault(); this.setTab('model'); return; }
       if (e.code === 'KeyR') { e.preventDefault(); if (!e.repeat) this.restartPlay(); return; }
@@ -381,7 +419,12 @@ export class App extends RenderMixin {
       KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
       ShiftLeft: 'sprint', ShiftRight: 'sprint',
     };
-    if (map[e.code]) this.levelWorld.setKey(map[e.code], false);
+    if (map[e.code]) {
+      const k = map[e.code];
+      this._kbDown = this._kbDown || new Set();
+      this._kbDown.delete(k);
+      if (!this._kbDown.has(k)) this.levelWorld.setKey(k, false);
+    }
   }
 
   // ------------------------------------------------------------------ flow: prompts / builds
@@ -703,6 +746,316 @@ export class App extends RenderMixin {
     if (source === 'auto-down' || source === 'auto-up') this.renderLeft();
   }
 
+  // ------------------------------------------------------------------ creature creator
+  loadSavedCreatures() {
+    try {
+      const v = JSON.parse(localStorage.getItem('duskward-creations') || '[]');
+      this.state.savedCreatures = Array.isArray(v) ? v : [];
+    } catch (_) { this.state.savedCreatures = []; }
+  }
+
+  persistSavedCreatures() {
+    try { localStorage.setItem('duskward-creations', JSON.stringify(this.state.savedCreatures)); } catch (_) { /* ignore */ }
+  }
+
+  toggleCreator() {
+    this.state.creatorOpen = !this.state.creatorOpen;
+    this.renderCreator();
+  }
+
+  closeCreator() {
+    this.state.creatorOpen = false;
+    this.renderCreator();
+  }
+
+  renderCreator() {
+    const open = this.state.creatorOpen;
+    const backdrop = this.$('#creator-backdrop');
+    const modal = this.$('#creator-modal');
+    if (backdrop) backdrop.style.display = open ? 'block' : 'none';
+    if (modal) modal.style.display = open ? 'flex' : 'none';
+    if (!open) return;
+    const body = this.$('#creator-body');
+    if (!body) return;
+    const saved = this.state.savedCreatures || [];
+    body.innerHTML = `
+      <div class="creator-grid">
+        <label>Name <input id="cr-name" type="text" value="My creature" maxlength="40"></label>
+        <label>Base animal
+          <select id="cr-base">
+            <option value="fox">Fox</option>
+            <option value="wolf">Wolf</option>
+            <option value="cat">Cat</option>
+            <option value="dog">Dog</option>
+            <option value="lion">Lion</option>
+            <option value="bear">Bear</option>
+            <option value="deer">Deer</option>
+            <option value="horse">Horse</option>
+            <option value="rabbit">Rabbit</option>
+            <option value="dragon">Dragon</option>
+            <option value="frog">Frog</option>
+            <option value="shark">Shark</option>
+            <option value="eagle">Eagle</option>
+            <option value="snake">Snake</option>
+            <option value="spider">Spider</option>
+          </select>
+        </label>
+        <label>Legs <span id="cr-legs-val">4</span>
+          <input id="cr-legs" type="range" min="2" max="12" step="2" value="4">
+        </label>
+        <label>Size <span id="cr-size-val">1.0</span>
+          <input id="cr-size" type="range" min="0.5" max="2.0" step="0.1" value="1.0">
+        </label>
+        <label>Coat
+          <select id="cr-coat">
+            <option value="fur">Fur</option>
+            <option value="hair">Hair</option>
+            <option value="scales">Scales</option>
+            <option value="feathers">Feathers</option>
+            <option value="none">None</option>
+          </select>
+        </label>
+        <label>Color <input id="cr-color" type="text" value="brown" maxlength="24"></label>
+        <label>Horns
+          <select id="cr-horns">
+            <option value="none">None</option>
+            <option value="small">Small</option>
+            <option value="large">Large</option>
+          </select>
+        </label>
+        <label>Wings
+          <select id="cr-wings">
+            <option value="none">None</option>
+            <option value="bat">Bat</option>
+            <option value="bird">Bird</option>
+            <option value="insect">Insect</option>
+          </select>
+        </label>
+        <label>Hooves <input id="cr-hooves" type="checkbox"></label>
+        <label>Chemistry
+          <select id="cr-chem">
+            <option value="carbon">Carbon-hydrogen</option>
+            <option value="sulfur">Sulfur</option>
+            <option value="silicon">Silicon</option>
+            <option value="ammonia">Ammonia</option>
+            <option value="phosphorus">Phosphorus</option>
+          </select>
+        </label>
+        <label>Behavior
+          <select id="cr-behavior">
+            <option value="passive">Passive</option>
+            <option value="friendly">Friendly</option>
+            <option value="curious">Curious</option>
+            <option value="aggressive">Aggressive</option>
+          </select>
+        </label>
+      </div>
+      <div class="creator-actions">
+        <button class="cta-btn" type="button" data-action="creator-forge">Forge creature</button>
+        <button class="cta-btn secondary" type="button" data-action="creator-save">Save recipe</button>
+        <label class="creator-live"><input id="cr-live" type="checkbox"> Live preview</label>
+      </div>
+      <div class="section-title"><span>Saved creatures</span><small>${saved.length}</small></div>
+      <div class="saved-list">
+        ${saved.length ? saved.map((c, i) => `<div class="saved-item"><span>${esc(c.name)}</span><button class="chip" type="button" data-action="creator-load" data-idx="${i}">Load</button><button class="chip" type="button" data-action="creator-delete" data-idx="${i}">Delete</button></div>`).join('') : '<p class="summary">No saved creatures yet.</p>'}
+      </div>`;
+    this.wireCreatorLive();
+  }
+
+  wireCreatorLive() {
+    const body = this.$('#creator-body');
+    if (!body) return;
+    const legs = this.$('#cr-legs');
+    const legsVal = this.$('#cr-legs-val');
+    const size = this.$('#cr-size');
+    const sizeVal = this.$('#cr-size-val');
+    if (legs && legsVal) legs.addEventListener('input', () => { legsVal.textContent = legs.value; this.maybeLiveForge(); });
+    if (size && sizeVal) size.addEventListener('input', () => { sizeVal.textContent = Number(size.value).toFixed(1); this.maybeLiveForge(); });
+    const live = this.$('#cr-live');
+    if (live) live.addEventListener('change', () => this.maybeLiveForge());
+    for (const id of ['cr-name','cr-base','cr-coat','cr-color','cr-horns','cr-wings','cr-hooves','cr-chem','cr-behavior']) {
+      const el = this.$('#' + id);
+      if (el) el.addEventListener('change', () => this.maybeLiveForge());
+      if (el && (el.tagName === 'INPUT' && el.type === 'text')) el.addEventListener('input', () => this.maybeLiveForge());
+    }
+  }
+
+  maybeLiveForge() {
+    const live = this.$('#cr-live');
+    if (!live || !live.checked) return;
+    if (this._liveForgeTimer) clearTimeout(this._liveForgeTimer);
+    this._liveForgeTimer = setTimeout(() => { this.forgeCreator(); }, 250);
+  }
+
+  readCreatorConfig() {
+    const g = (id) => this.$('#' + id);
+    const val = (id) => { const el = g(id); return el ? (el.value || '') : ''; };
+    const checked = (id) => { const el = g(id); return !!(el && el.checked); };
+    return {
+      name: val('cr-name').trim() || 'My creature',
+      base: val('cr-base'),
+      legs: val('cr-legs'),
+      size: val('cr-size'),
+      coat: val('cr-coat'),
+      color: val('cr-color').trim() || 'brown',
+      horns: val('cr-horns'),
+      wings: val('cr-wings'),
+      hooves: checked('cr-hooves'),
+      chemistry: val('cr-chem'),
+      behavior: val('cr-behavior'),
+    };
+  }
+
+  forgeCreator() {
+    const cfg = this.readCreatorConfig();
+    const prompt = creatorPrompt(cfg);
+    this.closeCreator();
+    this.submitPrompt(prompt);
+  }
+
+  saveCreator() {
+    const cfg = this.readCreatorConfig();
+    cfg.prompt = creatorPrompt(cfg);
+    const list = this.state.savedCreatures || [];
+    list.unshift(cfg);
+    this.state.savedCreatures = list.slice(0, 20);
+    this.persistSavedCreatures();
+    if (isOnlineEnabled()) syncLocalCreatures([cfg]).then(() => this.persistSavedCreatures()).catch(() => {});
+    this.renderCreator();
+    this.showToast('Creature recipe saved.', 2400);
+  }
+
+  loadSavedCreature(idx) {
+    const list = this.state.savedCreatures || [];
+    const cfg = list[idx];
+    if (!cfg) return;
+    this.closeCreator();
+    this.submitPrompt(cfg.prompt || creatorPrompt(cfg));
+  }
+
+  deleteSavedCreature(idx) {
+    const list = this.state.savedCreatures || [];
+    if (idx < 0 || idx >= list.length) return;
+    list.splice(idx, 1);
+    this.state.savedCreatures = list;
+    this.persistSavedCreatures();
+    this.renderCreator();
+  }
+
+  // ------------------------------------------------------------------ gamepad support
+  pollGamepad() {
+    const lw = this.levelWorld;
+    if (!lw || typeof navigator === 'undefined' || !navigator.getGamepads) return;
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    const pad = Array.from(pads || []).find((p) => p && p.connected);
+    if (!pad) return;
+    const dz = 0.25;
+    const ax = (pad.axes && pad.axes[0]) || 0;
+    const ay = (pad.axes && pad.axes[1]) || 0;
+    // D-pad (buttons 12-15) as fallback movement
+    const dpUp = pad.buttons && pad.buttons[12] && pad.buttons[12].pressed;
+    const dpDown = pad.buttons && pad.buttons[13] && pad.buttons[13].pressed;
+    const dpLeft = pad.buttons && pad.buttons[14] && pad.buttons[14].pressed;
+    const dpRight = pad.buttons && pad.buttons[15] && pad.buttons[15].pressed;
+    const gp = {
+      left: ax < -dz || !!dpLeft,
+      right: ax > dz || !!dpRight,
+      forward: ay < -dz || !!dpUp,
+      back: ay > dz || !!dpDown,
+    };
+    const kb = this._kbDown || new Set();
+    const prev = this._gpPrev || { left: false, right: false, forward: false, back: false, sprint: false };
+    for (const k of ['left', 'right', 'forward', 'back']) {
+      if (gp[k]) lw.setKey(k, true);
+      else if (prev[k] && !kb.has(k)) lw.setKey(k, false);
+    }
+    const sprintBtn = pad.buttons && (pad.buttons[5] || pad.buttons[7]);
+    const sprint = !!(sprintBtn && sprintBtn.pressed);
+    if (sprint) lw.setKey('sprint', true);
+    else if (prev.sprint && !kb.has('sprint')) lw.setKey('sprint', false);
+    this._gpPrev = { ...gp, sprint };
+    // action button (A / cross): button 0
+    const actionBtn = pad.buttons && pad.buttons[0];
+    if (actionBtn && actionBtn.pressed && !this._gpActionDown) {
+      this._gpActionDown = true;
+      this.doPlayAction();
+    }
+    if (actionBtn && !actionBtn.pressed) this._gpActionDown = false;
+    // restart button (Start / Options): button 9
+    const restartBtn = pad.buttons && pad.buttons[9];
+    if (restartBtn && restartBtn.pressed && !this._gpRestartDown) {
+      this._gpRestartDown = true;
+      this.restartPlay();
+    }
+    if (restartBtn && !restartBtn.pressed) this._gpRestartDown = false;
+  }
+
+  // ------------------------------------------------------------------ Hall of Fame
+  async toggleHall() {
+    this.state.hallOpen = !this.state.hallOpen;
+    if (this.state.hallOpen && isOnlineEnabled()) await this.refreshHall();
+    else this.renderHall();
+  }
+  async closeHall() {
+    this.state.hallOpen = false;
+    this.renderHall();
+  }
+  async refreshHall() {
+    this.state.hallLoading = true;
+    this.renderHall();
+    try { this.state.hallCreatures = await fetchPublicCreatures(); }
+    catch (_) { this.state.hallCreatures = []; }
+    this.state.hallLoading = false;
+    this.renderHall();
+  }
+  async renderHall() {
+    const open = this.state.hallOpen;
+    const backdrop = this.$('#hall-backdrop');
+    const modal = this.$('#hall-modal');
+    if (backdrop) backdrop.style.display = open ? 'block' : 'none';
+    if (modal) modal.style.display = open ? 'flex' : 'none';
+    if (!open) return;
+    const body = this.$('#hall-body');
+    if (!body) return;
+    if (!isOnlineEnabled()) {
+      body.innerHTML = '<p class="summary">Online sharing is off. Set Firebase config (VITE_FIREBASE_*) and rebuild to enable.</p>';
+      return;
+    }
+    await ensureSignedIn();
+    if (this.state.hallLoading) {
+      body.innerHTML = '<p class="summary">Loading…</p>';
+      return;
+    }
+    const items = (this.state.hallCreatures || []).map((c, i) => `
+      <div class="saved-item">
+        <span><b>${esc(c.name || 'Creature')}</b> <small style="color:#8c93a5">by ${esc(c.ownerName || 'Anonymous')}</small></span>
+        <button class="chip" type="button" data-action="hall-load" data-idx="${i}">Load</button>
+      </div>`).join('');
+    body.innerHTML = `
+      <div class="creator-actions">
+        <button class="cta-btn" type="button" data-action="hall-refresh">Refresh</button>
+        <button class="cta-btn secondary" type="button" data-action="hall-share">Share current creature</button>
+      </div>
+      <div class="section-title"><span>Public creatures</span><small>${(this.state.hallCreatures || []).length}</small></div>
+      <div class="saved-list">${items || '<p class="summary">No public creatures yet. Be the first!</p>'}</div>`;
+  }
+  async loadHallCreature(idx) {
+    const list = this.state.hallCreatures || [];
+    const c = list[idx];
+    if (!c) return;
+    this.closeHall();
+    if (c.config && c.config.prompt) this.submitPrompt(c.config.prompt);
+    else if (c.prompt) this.submitPrompt(c.prompt);
+  }
+  async shareCurrentCreature() {
+    const s = this.state;
+    if (!s.recipe) { this.showToast('Forge a creature first.'); return; }
+    if (!isOnlineEnabled()) { this.showToast('Online sharing is off. Configure Firebase first.'); return; }
+    const id = await saveCreatureOnline(s.recipe, { isPublic: true });
+    if (id) { this.showToast('Shared to Hall of Fame.', 3000); await this.refreshHall(); }
+    else this.showToast('Could not share. Check connection.', 3000);
+  }
+
   // ------------------------------------------------------------------ frame loop
   frame(now) {
     const rawDt = Math.max(0.001, (now - this.last) / 1000);
@@ -715,6 +1068,7 @@ export class App extends RenderMixin {
     const inLevel = s.tab === 'levels' || s.tab === 'play';
     if (inLevel) {
       const mode = s.tab === 'play' && s.view === 'play' && s.playAdapter ? 'play' : 'levels';
+      if (mode === 'play') this.pollGamepad();
       this.levelWorld.update(dt, mode);
       if (s.playAdapter && mode === 'play') {
         s.playAdapter.update(dt);

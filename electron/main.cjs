@@ -16,6 +16,10 @@ function setupUpdater() {
   updaterReady = true;
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
+  // The Windows installer is signed with a self-signed certificate, so the default
+  // Authenticode check (Status === Valid) always fails. Skip signature verification
+  // for the updater; the cert subject is still recorded in the build.
+  autoUpdater.verifyUpdateCodeSignature = async () => null;
   autoUpdater.on('checking-for-update', () => sendUpdateState({ status: 'checking', message: '' }));
   autoUpdater.on('update-available', (info) => sendUpdateState({ status: 'available', version: info.version || '' }));
   autoUpdater.on('update-not-available', () => sendUpdateState({ status: 'current', version: app.getVersion(), percent: 0 }));

@@ -465,6 +465,7 @@ export class RenderMixin {
         <div class="kbd-row"><span class="kbd">Space</span> ${esc(actionInfo.label)}</div>
         <div class="kbd-row"><span class="kbd">R</span> Restart at the trailhead</div>
         <div class="kbd-row"><span class="kbd">Esc</span> Exit back to the studio</div>
+        <div class="kbd-row"><span class="kbd">Pad</span> Left stick moves · A action · RB sprint · Start restart</div>
       </div>
       <div class="info-card">
         <h4>Rune shard hunt</h4>
