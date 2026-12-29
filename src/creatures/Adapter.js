@@ -305,7 +305,8 @@ export class Adapter {
       const c = this.clipMap.get(id);
       if (!c) return null;
       this.creature.setClip(id, { restart: c.kind === 'action' });
-      if (id === 'jump') this._physVy = 6.5;
+      if (id === 'fly') this._physVy = 8;
+      else if (id === 'jump') this._physVy = 6.5;
       return c;
     }
     const a = this.animal;
@@ -336,17 +337,33 @@ export class Adapter {
     // Store horizontal target; vertical motion is integrated in update() with gravity.
     this._targetX = pos.x;
     this._targetZ = pos.z;
+    this._heading = heading;
     this.creature.root.rotation.y = heading;
+    if (this.creature._lookTarget) {
+      this.creature._lookTarget.set(
+        this._targetX + Math.sin(heading) * 5,
+        this._physY + 1,
+        this._targetZ + Math.cos(heading) * 5
+      );
+    }
   }
 
   playAction(name) {
     if (this.kind === 'library') {
       return this.animal.play(name);
     }
-    const c = this.clipMap.get(name);
-    if (c) { this.creature.setClip(name, { restart: true }); this.currentClip = name; this.clock = 0; }
-    if (name === 'jump') this._physVy = 6.5;
+    // Wings turn a jump into a glide.
+    let action = name;
+    if (name === 'jump' && this.creature._hasWings && this.clipMap && this.clipMap.has('fly')) action = 'fly';
+    const c = this.clipMap.get(action);
+    if (c) { this.creature.setClip(action, { restart: true }); this.currentClip = action; this.clock = 0; }
+    if (action === 'fly') this._physVy = 8;
+    else if (action === 'jump') this._physVy = 6.5;
     return Promise.resolve('done');
+  }
+
+  ragdoll() {
+    if (this.kind === 'custom' && this.creature && typeof this.creature.ragdoll === 'function') this.creature.ragdoll();
   }
 
   applyColorOverride(hex) {
@@ -369,7 +386,8 @@ export class Adapter {
   update(dt) {
     this.clock += dt;
     if (this.kind === 'custom') {
-      const GRAVITY = 14;
+      const clip = this.creature.currentClip;
+      const GRAVITY = clip === 'fly' ? 4 : 14;
       this._physVy -= GRAVITY * dt;
       this._physY += this._physVy * dt;
       // Terrain collision: clamp to ground plane.

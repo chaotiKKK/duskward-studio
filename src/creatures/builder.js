@@ -20,7 +20,7 @@ export function buildCreature(cfg = {}) {
   const creature = new ModularCreature({ size: 1 });
   const group = creature.model;
 
-  const parts = { legs: [], arms: [] };
+  const parts = { legs: [], arms: [], wings: [], horns: [] };
 
   // Body
   const body = new THREE.Mesh(bodyGeo(bodySize), mat);
@@ -67,6 +67,7 @@ export function buildCreature(cfg = {}) {
       w.rotation.y = side > 0 ? 0 : Math.PI;
       w.scale.x = side;
       group.add(w);
+      parts.wings.push(w);
     }
   }
 
@@ -79,6 +80,7 @@ export function buildCreature(cfg = {}) {
       const horn = new THREE.Mesh(hornGeo(hLen, bodySize * 0.06), mat);
       horn.position.set(side * headSize * 0.3, bodySize * 0.5 + headSize * 1.2, bodySize * 0.4);
       group.add(horn);
+      parts.horns.push(horn);
     }
   }
 
@@ -93,6 +95,7 @@ export function buildCreature(cfg = {}) {
   }
 
   creature.parts = parts;
+  creature._hasWings = parts.wings.length > 0;
   creature._bodySize = bodySize;
   creature._bodyRadius = bodySize * 0.575;
   creature._legLength = bodySize * 0.9;
