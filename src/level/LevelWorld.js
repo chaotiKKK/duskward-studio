@@ -173,6 +173,9 @@ export class LevelWorld {
     this.stats = { trees: 300, stones: 574, blocks: 600, arches: ARCH_Z.length };
     this.shards = [];
     this.shardGroup = null;
+    this.hazardGroup = null;
+    this.hazards = [];
+    this.enemies = [];
     this.shardsCollected = 0;
     this.shardTotal = 0;
     this.runTime = 0;
@@ -760,6 +763,42 @@ export class LevelWorld {
     if (this.shardGroup) this.shardGroup.visible = true;
   }
 
+  layoutHazards(swimmer) {
+    // Clean up previous hazards.
+    if (this.hazardGroup) { this.scene.remove(this.hazardGroup); this.hazardGroup = null; }
+    for (const e of this.enemies) this.scene.remove(e.group);
+    this.hazards = []; this.enemies = [];
+    if (swimmer) return;
+    const group = new THREE.Group();
+    group.name = 'hazards';
+    // Spikes along the trail.
+    for (let i = 0; i < 5; i++) {
+      const z = 8 - i * 6;
+      const x = pathX(z) + (i % 2 === 0 ? 2.5 : -2.5);
+      const y = groundHeight(x, z);
+      const spike = new THREE.Mesh(
+        new THREE.ConeGeometry(0.25, 0.9, 6),
+        new THREE.MeshStandardMaterial({ color: 0xff3344, emissive: 0x440011, roughness: 0.6 })
+      );
+      spike.position.set(x, y + 0.45, z);
+      group.add(spike);
+      this.hazards.push({ mesh: spike, pos: new THREE.Vector3(x, y, z), radius: 0.6 });
+    }
+    this.scene.add(group);
+    this.hazardGroup = group;
+    // One enemy creature that chases the player.
+    const enemyGroup = new THREE.Group();
+    const body = new THREE.Mesh(
+      new THREE.SphereGeometry(0.5, 12, 8),
+      new THREE.MeshStandardMaterial({ color: 0x882244, emissive: 0x220011, roughness: 0.5 })
+    );
+    body.position.y = 0.5;
+    enemyGroup.add(body);
+    enemyGroup.position.set(pathX(0) + 4, groundHeight(pathX(0) + 4, 0), 0);
+    this.scene.add(enemyGroup);
+    this.enemies.push({ group: enemyGroup, speed: 1.6, radius: 0.9, cooldown: 0 });
+  }
+
   // Real elapsed run time, independent of the clamped simulation step.
   runElapsed() {
     if (this.runDone) return this.runTime;
@@ -804,9 +843,13 @@ export class LevelWorld {
     this.camLook.copy(pl.pos).addScaledVector(f, 2.2);
     this.camLook.y += Math.max(0.5, info.radius * 0.45);
     this.layoutShards(swimmer);
+    this.layoutHazards(swimmer);
   }
 
   clearPlayCreature() {
+    if (this.hazardGroup) { this.scene.remove(this.hazardGroup); this.hazardGroup = null; }
+    for (const e of this.enemies) this.scene.remove(e.group);
+    this.hazards = []; this.enemies = [];
     if (this.adapter) this.scene.remove(this.adapter.group);
     this.adapter = null;
     this.runActive = false;
@@ -876,6 +919,36 @@ export class LevelWorld {
     }
     pl.vel.copy(f).multiplyScalar(pl.speed);
     if (pl.isSwimmer) pl.vel.y = 0;
+
+    // Hazards: spikes deal damage on contact.
+    if (this.adapter && this.adapter.creature && typeof this.adapter.creature.takeHit === 'function') {
+      for (const h of this.hazards) {
+        const d = Math.hypot(pl.pos.x - h.pos.x, pl.pos.z - h.pos.z);
+        if (d < h.radius) {
+          if (!h._lastHit || (this.clock - h._lastHit) > 1.0) {
+            h._lastHit = this.clock;
+            this.adapter.creature.takeHit(15);
+          }
+        }
+      }
+    }
+    // Enemies: chase the player and deal damage on contact.
+    for (const e of this.enemies) {
+      const ex = e.group.position.x, ez = e.group.position.z;
+      const dx = pl.pos.x - ex, dz = pl.pos.z - ez;
+      const d = Math.hypot(dx, dz);
+      if (d > 0.01) {
+        e.group.position.x += (dx / d) * e.speed * dt;
+        e.group.position.z += (dz / d) * e.speed * dt;
+      }
+      e.group.position.y = groundHeight(e.group.position.x, e.group.position.z);
+      if (d < e.radius && this.adapter && this.adapter.creature && typeof this.adapter.creature.takeHit === 'function') {
+        if (!e._lastHit || (this.clock - e._lastHit) > 1.0) {
+          e._lastHit = this.clock;
+          this.adapter.creature.takeHit(20);
+        }
+      }
+    }
 
     // rune shard hunt
     if (this.runActive && !this.runDone) {
