@@ -287,7 +287,7 @@ export class RenderMixin {
       <div class="section-title"><span>Build checklist</span><small>${total} checks</small></div>
       <div class="checklist" id="checklist">${plan.rows.map((r, i) => {
         const cls = s.replay.active ? (i < rows ? 'done' : i === rows ? 'active' : '') : 'done';
-        return this.checkRowHtml(r, i, cls, 'data-row', s.replay.active ? stageForRow(i) : undefined);
+        return this.checkRowHtml(r, i, cls, 'data-row', stageForRow(i));
       }).join('')}</div>
       <p class="summary">${plan.summary}</p>
       <div class="meta-box">
@@ -407,11 +407,11 @@ export class RenderMixin {
     const chips = Object.entries(LEVEL_PRESETS).map(([id, p]) => `<button class="chip ${id === s.levelPreset ? 'active' : ''}" type="button" data-preset="${id}">${esc(p.name.replace(' ruins', ''))}</button>`).join('');
     const rowHtml = rows.map((r, i) => {
       const cls = s.levelRevealing ? (i < reveal ? 'done' : i === reveal ? 'active' : '') : 'done';
-      return `<button class="check-row ${cls}" type="button" data-level-row="${i}" title="${esc(r.label)}">
+      return `<div class="check-row ${cls}" title="${esc(r.label)}">
         <span class="check-ico">${cls === 'done' ? ico('check') : ''}</span>
         <span class="check-label">${esc(r.label)}</span>
         <span class="check-value">${esc(r.value)}</span>
-      </button>`;
+      </div>`;
     }).join('');
     return `
       <div class="left-head"><span class="overline">Level</span><button class="new-btn" type="button" data-action="new">${ico('plus')} New</button></div>

@@ -4,6 +4,7 @@ import { POND, groundHeight } from './level/LevelWorld.js';
 import { parsePrompt, HERO_PROMPT, levelFromPreset } from './creatures/recipe.js';
 import { createAdapter } from './creatures/Adapter.js';
 import { toggleMuted, isMuted } from './sound.js';
+import { isNativeAndroid, saveBlobNative, savedLocationNote } from './native.js';
 import {
   getDailyChallenge, getDailyResult, saveDailyResult, getBest, saveBest, creatureKey,
   todayKey, formatDailyDate, buildShareUrl, dailyCaption, createDailyCard,
@@ -175,6 +176,17 @@ export class PlayMixin {
     const filename = `duskward-daily-${daily.date}.png`;
     canvas.toBlob(async (blob) => {
       if (!blob) { this.showToast('Could not build the result card.'); return; }
+      if (isNativeAndroid()) {
+        try {
+          const res = await saveBlobNative(blob, filename, 'image/png');
+          const copied = await this.copyText(caption);
+          const tail = copied ? ' Caption copied — post it anywhere!' : '';
+          this.showToast(`Result card saved — <b>${esc(filename)}</b>${esc(savedLocationNote(res))}.${tail}`, 6200);
+        } catch (err) {
+          this.showToast('Could not save the result card: ' + esc(err.message || String(err)), 4400);
+        }
+        return;
+      }
       const file = typeof File !== 'undefined' ? new File([blob], filename, { type: 'image/png' }) : null;
       const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
       if (file && coarse && navigator.canShare && navigator.canShare({ files: [file] })) {

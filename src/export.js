@@ -1,5 +1,6 @@
 import { exportCreatureGLB } from './glb.js';
 import * as C from './constants.js';
+import { isNativeAndroid, saveBlobNative, savedLocationNote } from './native.js';
 const { esc } = C;
 
 const VIDEO_MIMES = [
@@ -36,6 +37,16 @@ export class ExportMixin {
 
   /** Save a Blob as a download, or open the phone share sheet when available. */
   async saveBlob(blob, filename, shareTitle, savedMsg) {
+    if (isNativeAndroid()) {
+      try {
+        const res = await saveBlobNative(blob, filename, blob.type);
+        this.showToast(`${savedMsg}${esc(savedLocationNote(res))}`, 3800);
+        return true;
+      } catch (err) {
+        this.showToast('Could not save the file: ' + esc(err.message || String(err)), 4400);
+        return false;
+      }
+    }
     const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     const file = typeof File !== 'undefined' ? new File([blob], filename, { type: blob.type || 'application/octet-stream' }) : null;
     if (file && coarse && navigator.canShare && navigator.canShare({ files: [file] })) {

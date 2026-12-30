@@ -17,6 +17,7 @@ import { buildShareUrl } from './challenge.js';
 import { setupUpdater, handleUpdateClick } from './updates.js';
 import { isOnlineEnabled, ensureSignedIn, saveCreatureOnline, fetchPublicCreatures, syncLocalCreatures, deleteCreatureOnline, updateCreatureOnline, getCurrentUser } from './online.js';
 import { pickMoodAction } from './creatures/moods.js';
+import { isNativeAndroid, nativeFiles, saveBlobNative, savedLocationNote } from './native.js';
 const { esc, sleep, LOGO, ICONS, ico, TOOL_DEFS, HERO_CARDS, LEVEL_ROW_DEFS, FX_PRESETS, GIZMO, DEFAULT_LOADING_TEXT } = C;
 
 export class App extends RenderMixin {
@@ -537,11 +538,41 @@ export class App extends RenderMixin {
     else this.$('#gl')?.focus();
   }
 
-  toggleFullscreen() {
+  async toggleFullscreen() {
+    if (this._fullscreenBusy) return;
+    this._fullscreenBusy = true;
     try {
-      if (document.fullscreenElement) document.exitFullscreen?.();
-      else this.root.requestFullscreen?.().catch(() => {});
-    } catch (_) { /* ignore */ }
+      if (isNativeAndroid()) {
+        try {
+          const { SystemBars } = await import('@capacitor/core');
+          const next = !this._nativeFullscreen;
+          if (next) await SystemBars.hide({ animation: 'NONE' });
+          else await SystemBars.show({ animation: 'NONE' });
+          this._nativeFullscreen = next;
+          return;
+        } catch (_) { /* fall through to the browser API */ }
+      }
+      try {
+        if (document.fullscreenElement) document.exitFullscreen?.();
+        else this.root.requestFullscreen?.().catch(() => {});
+      } catch (_) { /* ignore */ }
+    } finally {
+      this._fullscreenBusy = false;
+    }
+  }
+
+  /** Android hardware / gesture back button. Returns true when the app handled it. */
+  handleBack() {
+    const s = this.state;
+    const dialog = this.getDialog();
+    if (dialog) { this.closeDialog(dialog); return true; }
+    if (s.panelOpen) { this.setPanel(false); return true; }
+    if (this._nativeFullscreen) { this.toggleFullscreen(); return true; }
+    if (this.recordingBusy()) return true;
+    if (s.playLoading) { this.showToast('Still preparing play — one moment.'); return true; }
+    if (s.tab === 'play') { this.setTab('model'); return true; }
+    if (s.tab !== 'model') { this.setTab('model'); return true; }
+    return false;
   }
 
   releaseKeys() {
@@ -776,6 +807,14 @@ export class App extends RenderMixin {
     canvas.toBlob((blob) => {
       if (!blob) { this.showToast('Could not save the screenshot.'); return; }
       const file = typeof File !== 'undefined' ? new File([blob], filename, { type: 'image/png' }) : null;
+      if (isNativeAndroid()) {
+        saveBlobNative(blob, filename, 'image/png')
+          .then((res) => {
+            this.showToast(`Screenshot saved — <b>${esc(filename)}</b>${esc(savedLocationNote(res))}`, 3800);
+          })
+          .catch((err) => this.showToast('Could not save the screenshot: ' + esc(err.message || String(err)), 4400));
+        return;
+      }
       if (file && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
         navigator.share({ files: [file], title: 'Duskward Studio screenshot' })
           .then(() => this.showToast('Screenshot shared.', 2400))
@@ -829,6 +868,9 @@ export class App extends RenderMixin {
   }
 
   async copyText(text) {
+    if (isNativeAndroid()) {
+      try { await nativeFiles().copyText({ text }); return true; } catch (_) { /* fall through */ }
+    }
     try {
       if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); return true; }
     } catch (_) { /* fall through to the selection copy */ }

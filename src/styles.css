@@ -615,7 +615,7 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius
   #app { grid-template-columns: 0 minmax(0, 1fr); grid-template-rows: calc(54px + env(safe-area-inset-top, 0px)) minmax(0, 1fr) auto; }
   .rail { display: none; }
   .bottom-nav { display: flex; }
-  .play-active .bottom-nav { display: none; }
+  .stage.in-play .touch-pad { bottom: 12px; }
   .leftpanel:focus { outline: none; }
   .workspace { grid-template-columns: 1fr; }
   .menu-btn { display: inline-flex; flex: none; margin-left: 2px; }

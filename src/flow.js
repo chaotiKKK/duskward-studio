@@ -123,7 +123,8 @@ export class FlowMixin {
   async setTab(tab) {
     const s = this.state;
     if (this.recordingBusy()) return;
-    if (tab === 'levels' || tab === 'play') this.setPanel?.(false);
+    // Bottom navigation and rail always close the mobile drawer, whatever tab is chosen.
+    this.setPanel?.(false);
     if (s.moreOpen) this.setMore?.(false, { restore: false });
     if (s.building && (tab === 'play' || tab === 'levels')) { this.showToast('Still forging — one moment.'); return; }
     if (s.tab === tab) {
