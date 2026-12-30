@@ -1,7 +1,7 @@
-# Google Play listing — Duskward Studio 1.0.21
+# Google Play listing — Duskward Studio 1.0.22
 
 Everything below is ready to paste into Play Console after the app is created.
-The signed Android App Bundle is `release/Duskward.Studio-1.0.21-release.aab`
+The signed Android App Bundle is `release/Duskward.Studio-1.0.22-release.aab`
 (local build output, not committed).
 
 ## App details
@@ -44,6 +44,17 @@ FEATURES
 • Screenshot export and share links that reopen your build
 • Touch controls made for phones
 • Automatic quality mode keeps play smooth on slower devices
+```
+
+## What's new (release notes for 1.0.22)
+
+```
+• New play mode hazards: red spikes, visible dark pits and three enemy creatures
+• Health bar, enemy health and a death loop: when health hits 0 the run ends, then you restart at the trailhead
+• Your attack clip damages enemies, scaled by the creature attack stat
+• Enemy damage scales with the enemy attack stat; enemies stay on the trail and keep apart
+• Sound mute and Effects settings are saved between sessions
+• Modular creature stats are balanced: health, speed, jump and attack
 ```
 
 ## What's new (release notes for 1.0.21)
@@ -155,7 +166,7 @@ Upload these before you submit:
 
 1. Create the app in Play Console with package name `com.duskward.studio`.
 2. Go to **Test and release → Production → Create new release**.
-3. Upload `release/Duskward.Studio-1.0.21-release.aab`.
+3. Upload `release/Duskward.Studio-1.0.22-release.aab`.
 4. Paste the release notes above under "What's new".
 5. Complete the store listing and forms, then submit for review.
 6. Google Play handles all future updates for Play installs. Keep the same upload key (`.signing/android-release.jks`) for every new bundle.
