@@ -42,7 +42,7 @@ export class PlayMixin {
     this.qualityCtl?.reset(2);
     this.renderAll();
     const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-    if (coarse) this.showToast('Use the pad to move. Tap <b>Sprint</b> or the bolt button for actions.', 3600);
+    if (coarse) this.showToast('Drag the stick to move and steer. Hold <b>Sprint</b>, tap <b>Action</b> for an action.', 3600);
     else this.showToast(`Use <b>W A S D</b> to move, <b>Shift</b> to sprint, <b>Space</b> for an action — <b>Esc</b> to exit.`, 4600);
   }
 
@@ -80,7 +80,6 @@ export class PlayMixin {
 
   handlePlayEvent(type, data = {}) {
     if (type === 'death') this.showToast('You fell. The run is over — press <b>R</b> or <b>Restart run</b> to try again.', 4200);
-    else if (type === 'enemy-down') this.showToast(`<b>${esc(data.name || 'Enemy')}</b> defeated!`, 1800);
   }
 
   doPlayAction() {

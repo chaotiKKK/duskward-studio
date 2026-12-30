@@ -22,6 +22,7 @@ export class LevelWorld extends PlayWorldMixin {
     this.adapter = null;
     this.playMode = false;
     this.keys = { forward: false, back: false, left: false, right: false, sprint: false };
+    this.stick = { x: 0, y: 0 };
     this.player = {
       pos: new THREE.Vector3(pathX(12), 0, 12), heading: Math.PI, speed: 0, vel: new THREE.Vector3(), maxSpeed: 2.6, isSwimmer: false, radius: 0.6,
     };
@@ -36,13 +37,10 @@ export class LevelWorld extends PlayWorldMixin {
     this.shardGroup = null;
     this.hazardGroup = null;
     this.hazards = [];
-    this.enemies = [];
     this.health = 100;
     this.maxHealth = 100;
     this.dead = false;
     this.deathTimer = 0;
-    this.attackPending = null;
-    this.attackHitTimer = 0;
     this.onPlayerEvent = null;
     this.shardsCollected = 0;
     this.shardTotal = 0;
@@ -61,6 +59,11 @@ export class LevelWorld extends PlayWorldMixin {
 
   setKey(name, down) {
     if (name in this.keys) this.keys[name] = down;
+  }
+
+  setStick(x, y) {
+    this.stick.x = Math.max(-1, Math.min(1, Number(x) || 0));
+    this.stick.y = Math.max(-1, Math.min(1, Number(y) || 0));
   }
 
   // ------------------------------------------------------------------ build

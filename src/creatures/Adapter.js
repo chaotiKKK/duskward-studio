@@ -78,7 +78,13 @@ export class Adapter {
       this.applyStage('final');
     } else {
       let c;
-      if (rec.custom === 'modular') {
+      if (rec.custom === 'photo') {
+        const { buildPhotoCreature } = await import('./custom/PhotoCreature.js');
+        c = buildPhotoCreature(rec.options || {});
+      } else if (rec.custom === 'glb') {
+        const { buildGlbCreature } = await import('./custom/GlbCreature.js');
+        c = await buildGlbCreature(rec.options || {});
+      } else if (rec.custom === 'modular') {
         const { buildCreature } = await import('../creatures/builder.js');
         c = buildCreature(rec.options || {});
       } else {

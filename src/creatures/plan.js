@@ -92,6 +92,30 @@ function buildLibraryPlan(adapter, rec) {
 function customRowsFor(custom, adapter) {
   const info = adapter.info, stats = adapter.stats;
   const tris = fmt(stats.triangles);
+  if (custom === 'photo' || custom === 'glb') {
+    const photo = custom === 'photo';
+    const opts = adapter.recipe.options || {};
+    return {
+      rows: [
+        { label: 'Measurements', value: `${(info.heightCm || 0).toFixed(0)} cm tall`, detail: `${(info.widthCm || 0).toFixed(0)} cm wide` },
+        { label: 'Source', value: photo ? 'Local photo' : 'Local GLB file', detail: photo ? 'Processed on this device only' : 'Imported by the user' },
+        { label: 'Surface', value: photo ? 'Textured 3D relief' : 'GLB materials', detail: photo ? 'Front and back volume, not a flat card' : 'Original GLB textures' },
+        { label: 'Rig', value: `${stats.joints} joints`, detail: photo ? 'Head · arms · legs · body pivot joints' : 'GLB animation clips' },
+        { label: photo ? 'Hidden areas' : 'Animations', value: photo ? 'Estimated' : `${adapter.clips.length} clips`, detail: photo ? (opts.sideUsed ? 'Thickness refined by side view' : 'Back and sides estimated from the silhouette') : 'Played through AnimationMixer' },
+        { label: 'Mesh', value: `${tris} tris`, detail: `${stats.parts} textured parts` },
+        { label: 'Motion', value: 'Idle', detail: photo ? 'Walk · Run · Jump · Attack · Wave · Rest' : 'GLB clips' },
+      ],
+      stages: [
+        { id: 'skeleton', label: 'Rig', rep: 'skeleton', dur: 0.5, reveal: 2 },
+        { id: 'volume', label: 'Volume', rep: 'volume', dur: 0.5, reveal: 3 },
+        { id: 'wireframe', label: 'Wireframe', rep: 'wireframe', dur: 0.5, reveal: 4 },
+        { id: 'motion', label: 'Motion', rep: 'final', dur: 0.55, reveal: 7 },
+      ],
+      summary: photo
+        ? `${adapter.recipe.name} — a textured 3D model built on this device from a photo mask. Front and back relief form a real volume with pivot joints for head, arms, legs and body. Hidden areas behind the visible silhouette are estimated and marked as estimated. ${tris} triangles, ${stats.joints} rig joints, ${adapter.clips.length} clips.`
+        : `${adapter.recipe.name} — imported from a local GLB file. ${tris} triangles, ${adapter.clips.length} clips.`,
+    };
+  }
   if (custom === 'modular') {
     const a = normalizeAssembly(adapter.recipe.options || {});
     const legLine = `${a.legs} × ${partItemLabel('legsType', a.legsType)}`;

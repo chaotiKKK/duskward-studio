@@ -1,3 +1,4 @@
+import { faces, torsos, detailFace } from './forms.js';
 import * as THREE from 'three';
 import { ModularCreature } from './custom/Modular.js';
 import {
@@ -10,54 +11,107 @@ const mesh = (geo, mat, name) => {
   return m;
 };
 
-function makeLeg(kind, legLen, thick, mat, darkMat) {
-  const g = new THREE.Group();
-  const len = legLen;
-  const t = thick;
-  const base = mesh(legGeo(len, t), mat, 'leg');
-  if (kind === 'fin') base.scale.set(1, 1, 2.2);
-  g.add(base);
-  if (kind === 'hoof') {
-    const hoof = mesh(new THREE.CylinderGeometry(t * 1.35, t * 1.55, len * 0.22, 12), darkMat, 'hoof');
-    hoof.position.y = -len + len * 0.1;
-    g.add(hoof);
-  } else if (kind === 'claw') {
-    for (let c = -1; c <= 1; c++) {
-      const claw = mesh(new THREE.ConeGeometry(t * 0.55, len * 0.22, 6), darkMat, 'claw');
-      claw.position.set(c * t * 0.9, -len, t * 0.55);
-      claw.rotation.x = Math.PI * 0.5;
-      g.add(claw);
+function pad(group, mat, name, x, y, z, rx, ry, rz) {
+  const m = mesh(new THREE.SphereGeometry(1, 18, 12), mat, name);
+  m.position.set(x, y, z);
+  m.scale.set(rx, ry, rz);
+  group.add(m);
+  return m;
+}
+
+function digits(group, mat, darkMat, x, y, z, r, claws) {
+  for (let i = -1; i <= 1; i++) {
+    const forward = z + r * (i ? .68 : .86);
+    const toe = pad(group, mat, 'digit', x + i*r*.63, y, forward, r*.39, r*.36, r*.66);
+    toe.rotation.y = i*.18;
+    if (claws) {
+      const nail = new THREE.ConeGeometry(.22*r, .89*r, 16, 8);
+      const p = nail.attributes.position;
+      for (let j = 0; j < p.count; j++) p.setZ(j, p.getZ(j) + .21*r*(p.getY(j)/(.89*r)+.5)**2);
+      nail.computeVertexNormals();
+      const claw = mesh(nail, darkMat, 'claw');
+      claw.rotation.x = Math.PI/2;
+      claw.position.set(x+i*r*.71, y, forward+.79*r);
+      group.add(claw);
     }
-  } else if (kind === 'insect') {
-    const tip = mesh(new THREE.ConeGeometry(t * 1.2, len * 0.22, 6), darkMat, 'claw');
-    tip.position.y = -len;
-    tip.rotation.x = Math.PI;
-    g.add(tip);
+  }
+}
+
+function tendril(g, mat, name, origin, end, bow, radius) {
+  const start = new THREE.Vector3(...origin), tip = new THREE.Vector3(...end);
+  const mid = start.clone().lerp(tip,.5).add(new THREE.Vector3(...bow));
+  const curve = new THREE.QuadraticBezierCurve3(start,mid,tip);
+  const geo = new THREE.TubeGeometry(curve,16,radius,12,false);
+  const p = geo.attributes.position, v = new THREE.Vector3();
+  for (let i=0; i<=16; i++) {
+    const center = curve.getPointAt(i/16);
+    for (let j=0; j<=12; j++) {
+      const k=i*13+j;
+      v.fromBufferAttribute(p,k).lerp(center,(i/16)**1.5);
+      p.setXYZ(k,v.x,v.y,v.z);
+    }
+  }
+  geo.computeVertexNormals();
+  g.add(mesh(geo,mat,name));
+}
+
+function makeLeg(kind, len, t, mat, darkMat, side, front) {
+  const g = new THREE.Group();
+  g.add(mesh(legGeo(len, t, kind, side, front), mat, 'leg'));
+  if (kind === 'insect') {
+    const tip = side * len * 1.12 * (1.65 - 1.21*(Math.sqrt(.64**2 + .0036) - .365));
+    pad(g, darkMat, 'tarsus', tip, -len+.22*t, .42*t, .36*t, .22*t, .8*t);
+  }
+  const x = side * len * .12;
+  if (kind === 'root' || kind === 'talon') {
+    const root = kind === 'root';
+    for (let i=-1; i<=1; i++) {
+      tendril(g,root ? mat : darkMat,kind,[x,-len+.84*t,0],
+        [x+i*t*(root?1.7:1),-len,(i===0?2.3:1.55)*t],
+        [i*t*.36,(root?-.45:.93)*t,0],.39*t);
+    }
+  } else if (kind === 'webbed') {
+    pad(g,mat,'web',x,-len+.3*t,1.08*t,1.56*t,.3*t,1.64*t);
+    for(let i=-1;i<=1;i++) tendril(g,darkMat,'ray',[x,-len+.4*t,0],[x+i*t*1.43,-len+.26*t,(i?2:2.92)*t],[0,.2*t,0],.14*t);
+  } else if (kind === 'piston') {
+    for(const f of [.28,.66]) {
+      const ring=mesh(new THREE.CylinderGeometry(t*1.32,t*1.2,len*.21,24),darkMat,'sleeve');
+      ring.position.set(x*f,-len*f,0);
+      g.add(ring);
+    }
+    pad(g,darkMat,'sole',x,-len+.42*t,.36*t,t,.42*t,1.54*t);
+  } else if (kind === 'hoof') {
+    const hoof = pad(g, darkMat, 'hoof', x, -len+.4*t, .26*t, .9*t, .78*t, 1.12*t);
+    const p = hoof.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setY(i, Math.max(-.4/.78, p.getY(i)));
+    hoof.geometry.computeVertexNormals();
+  } else if (['paw', 'claw', 'stubby', 'thin'].includes(kind)) {
+    const r = Math.min(t, len*.25);
+    pad(g, mat, 'paw', x, -len+.55*r, .32*r, 1.03*r, .55*r, 1.12*r);
+    digits(g, mat, darkMat, x, -len+.36*r, .39*r, r, kind === 'claw');
   }
   return g;
 }
 
 function makeArm(kind, len, thick, mat, darkMat) {
   const g = new THREE.Group();
-  if (kind === 'tentacle') {
-    const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(0, -len * 0.35, 0.08),
-      new THREE.Vector3(0, -len * 0.72, -0.07),
-      new THREE.Vector3(0, -len, 0.05),
-    ]);
-    g.add(mesh(new THREE.TubeGeometry(curve, 18, thick * 0.95, 10, false), mat, 'arm'));
-    return g;
-  }
-  g.add(mesh(armGeo(len, thick), mat, 'arm'));
-  if (kind === 'claws') {
-    for (let c = -1; c <= 1; c++) {
-      const claw = mesh(new THREE.ConeGeometry(thick * 0.6, len * 0.24, 6), darkMat, 'claw');
-      claw.position.set(c * thick * 1.0, -len, thick * 0.4);
-      claw.rotation.x = Math.PI * 0.55;
-      g.add(claw);
+  g.add(mesh(armGeo(len, thick, kind === 'vine' ? 'tentacle' : kind), mat, 'arm'));
+  const r = thick;
+  if (kind === 'pincer') {
+    for (const sign of [-1,1]) tendril(g,darkMat,'pincer',[0,-len+.65*r,.45*r],
+      [sign*.22*r,-len-1.6*r,2*r],[sign*2.35*r,0,.24*r],r*.62);
+  } else if (kind === 'blade') {
+    const blade = pad(g,darkMat,'blade',0,-len,.84*r,.23*r,2.38*r,1.15*r);
+    blade.rotation.x = -.52;
+  } else if (kind === 'paddle') {
+    pad(g,mat,'paddle',0,-len,.46*r,1.58*r,2.05*r,.43*r);
+  } else if (kind === 'vine') {
+    for (let i=1;i<=5;i++) {
+      const f=i*.16, sign=i%2?1:-1;
+      pad(g,mat,'leaf',sign*.82*r,-len*f,1.15*r*Math.sin(2.15*Math.PI*f),1.2*r,.44*r,.2*r).rotation.z=sign*.55;
     }
   }
+  if (kind === 'claws') digits(g, mat, darkMat, 0, -len+.43*thick, .64*thick, thick, true);
   return g;
 }
 
@@ -78,8 +132,9 @@ function addEyes(head, kind, hs, headShape, eyeMat, accent) {
   if (kind === 'none') return [];
   const out = [];
   const zFront = hs * (headShape === 'long' ? 1.02 : headShape === 'beaked' ? 0.86 : headShape === 'blocky' ? 0.88 : 0.8);
-  const xSide = hs * (headShape === 'blocky' ? 0.42 : 0.32);
-  const ySide = hs * 0.14;
+  const profile = faces[headShape];
+  const xSide = profile ? hs*profile[0]*(headShape==='frog'?.48:.39) : hs * (headShape === 'blocky' ? 0.42 : 0.32);
+  const ySide = hs * (headShape==='frog' ? .42 : .17);
   const r = kind === 'big' ? hs * 0.28 : kind === 'multi' ? hs * 0.13 : hs * 0.19;
   if (kind === 'stalk') {
     for (const side of [-1, 1]) {
@@ -103,7 +158,10 @@ function addEyes(head, kind, hs, headShape, eyeMat, accent) {
     : [[-xSide, ySide], [xSide, ySide]];
   for (const [x, y] of spots) {
     const eye = mesh(new THREE.SphereGeometry(r, 16, 12), eyeMat, 'eye');
-    eye.position.set(x, y, zFront * (x === 0 ? 1 : 1));
+    const hit = new THREE.Raycaster(new THREE.Vector3(x,y,hs*3),new THREE.Vector3(0,0,-1))
+      .intersectObject(head,false)[0];
+    const z = headShape==='frog' ? hs*.75 : hit?.point.z ?? zFront;
+    eye.position.set(x,y,z + r*.08);
     if (kind === 'slit') eye.scale.set(0.55, 1.2, 0.55);
     if (kind === 'glow') eye.userData.glow = true;
     head.add(eye);
@@ -120,8 +178,13 @@ function addEars(head, kind, hs, mat, accentMat) {
     const x = side * hs * 0.55;
     const y = hs * 0.6;
     if (kind === 'pointed') {
-      ear = mesh(new THREE.ConeGeometry(hs * 0.17, hs * 0.58, 10), mat, 'ear');
-      ear.position.set(x, y + hs * 0.2, -hs * 0.04);
+      ear = mesh(new THREE.ConeGeometry(hs * .32, hs * .77, 24), mat, 'ear');
+      ear.scale.z=.59;
+      ear.position.set(x, y + hs*.29, -hs*.04);
+      const inner=mesh(new THREE.ConeGeometry(hs*.21,hs*.5,20),accentMat,'inner-ear');
+      inner.scale.z=.36;
+      inner.position.set(0,hs*.015,hs*.145);
+      ear.add(inner);
       ear.rotation.z = -side * 0.25;
     } else if (kind === 'long') {
       ear = mesh(new THREE.SphereGeometry(hs * 0.22, 14, 10), mat, 'ear');
@@ -348,10 +411,28 @@ export function buildCreature(cfg = {}) {
     color, accent, surface, pattern, bodySize, body: bodyShape, head: headShape,
     eyes, ears, horns, legsType, legs, armsType, arms, wings, tail, back,
   } = c;
-  const headSize = c.headSize || 0.45;
+  const headSize = (c.headSize || .45 * c.bodySize) * c.headScale;
   const bs = bodySize;
 
   const mat = surfaceMat(color, surface, { pattern, accent });
+  const materials = {
+    stone:[0x817e78,.98,.02], copper:[0xd27745,.33,.74], iron:[0x828c98,.45,.77],
+    plant:[0x65a743,.76,0], robotic:[0x96a6b8,.24,.68], crystal:[0x8eddf3,.11,.25],
+    gold:[0xffbf43,.27,.8], wood:[0x854826,.93,0],
+  };
+  if (materials[c.substance]) {
+    const [tint,rough,metal] = materials[c.substance];
+    mat.color.lerp(new THREE.Color(tint),.88);
+    mat.roughness=rough; mat.metalness=metal;
+    mat.flatShading=['stone','crystal'].includes(c.substance);
+  }
+  const elements = {fire:0xff4909,water:0x168cff,air:0xbceeff,earth:0xbb7128,ice:0x54faff,
+    lightning:0xb278ff,lava:0xff2800,shadow:0x52238f,light:0xffed91};
+  if (c.elemental) {
+    mat.emissive.setHex(elements[c.element]);
+    mat.emissiveIntensity=.33*c.intensity;
+    mat.color.lerp(mat.emissive,.35);
+  }
   const accentMat = surfaceMat(accent, (surface === 'fur' || surface === 'hair') ? 'smooth' : surface, { pattern: 'none' });
   let darkColor, accentColor;
   try { darkColor = new THREE.Color(color).multiplyScalar(0.45); } catch (_) { darkColor = new THREE.Color('#3a2c20'); }
@@ -381,7 +462,15 @@ export function buildCreature(cfg = {}) {
 
   // Head
   const head = mesh(headGeo(headSize, headShape), mat, 'head');
-  head.position.set(0, bs * 0.5 + headSize * 0.9, bs * 0.45);
+  body.geometry.computeBoundingBox();
+  const extent = body.geometry.boundingBox.max;
+  const customBody = Object.hasOwn(torsos,bodyShape);
+  head.position.set(0, bs*.5 + extent.y*.48 + headSize*.42, extent.z*.79);
+  if (customBody && headSize > 0) {
+    pad(group,mat,'neck',0,bs*.5+extent.y*.37,extent.z*.63,
+      Math.min(headSize*.71,extent.x*.71),extent.y*.36+headSize*.33,extent.z*.28);
+  }
+  if (Object.hasOwn(faces,headShape)) detailFace(head,headShape,headSize,mat,darkMat,accentMat,pad,tendril);
   group.add(head);
   parts.head = head;
 
@@ -414,30 +503,40 @@ export function buildCreature(cfg = {}) {
   // Legs
   const legCount = Math.max(0, Math.min(12, Math.round(Number(legs) || 0)));
   const legLenK = legsType === 'stubby' ? 0.55 : (legsType === 'thin' || legsType === 'insect') ? 1.08 : 1;
-  const legThickK = legsType === 'stubby' ? 1.55 : (legsType === 'thin' || legsType === 'insect') ? 0.62 : 1;
   // Pivot sits one leg length above the ground, so feet rest on the ground at y = 0.
-  const legBase = bs * 0.45 * legLenK;
-  const legRadius = bs * 0.6;
+  const legBase = bs * c.legLength * (legsType === 'stubby' ? .41 : .61 * legLenK);
+  const pairs = legCount / 2;
+  const surfaceX = (y,z,fallback) => {
+    if (!customBody) return fallback;
+    const hit = new THREE.Raycaster(new THREE.Vector3(bs*3,y,z),new THREE.Vector3(-1,0,0))
+      .intersectObject(body,false)[0];
+    return hit?.point.x ?? fallback;
+  };
   for (let i = 0; i < legCount; i++) {
-    const angle = (i / Math.max(1, legCount)) * Math.PI * 2;
-    const leg = makeLeg(legsType, legBase, bs * 0.08 * legThickK, mat, darkMat);
-    // Long bodies spread their legs out along the body axis.
-    const spread = bodyShape === 'long' || bodyShape === 'tubed' ? 1.35 : 1;
-    leg.position.set(Math.cos(angle) * legRadius, legBase, Math.sin(angle) * legRadius * spread);
-    leg.rotation.y = -angle + Math.PI / 2;
-    leg.userData.phase = i * 0.5;
+    const side = i % 2 ? 1 : -1;
+    const pair = Math.floor(i / 2);
+    const row = pairs <= 1 ? 0 : 1 - 2*pair/(pairs-1);
+    const z = row * (pairs > 2 ? .72 : .51);
+    const legStyle = c.legPairs[pair] || legsType;
+    const thicknessFactor = legStyle === 'stubby' ? 1.55 : ['thin','insect'].includes(legStyle) ? .62 : 1;
+    const width = Math.min(bs*.08*thicknessFactor*c.legWidth, extent.z * 1.25 / Math.max(1,pairs-1) / 3);
+    const leg = makeLeg(legStyle, legBase, width, mat, darkMat, side, row > 0);
+    leg.position.set(side * .82 * surfaceX(-extent.y*.25,z*extent.z,extent.x*Math.sqrt(1-z*z)), legBase, z*extent.z);
+    leg.userData.phase = ((i + pair) % 2) * Math.PI;
     group.add(leg);
     parts.legs.push(leg);
   }
 
   // Arms
   const armCount = Math.max(0, Math.min(6, Math.round(Number(arms) || 0)));
-  const armLen = bs * (armsType === 'long' || armsType === 'claws' || armsType === 'tentacle' ? 0.95 : 0.55);
   for (let i = 0; i < armCount; i++) {
     const side = i % 2 === 0 ? -1 : 1;
     const idx = Math.floor(i / 2);
-    const arm = makeArm(armsType, armLen, bs * 0.07, mat, darkMat);
-    arm.position.set(side * bs * 0.6, bs * (0.68 + idx * 0.14), 0.02);
+    const armStyle = c.armPairs[idx] || armsType;
+    const armLen = bs * c.armLength * (['long','tentacle','vine'].includes(armStyle) ? .92 : armStyle === 'claws' ? .72 : .55);
+    const arm = makeArm(armStyle, armLen, bs * .07 * c.armWidth, mat, darkMat);
+    const y = (.38 + idx*.19) * extent.y;
+    arm.position.set(side * .9 * surfaceX(y,bs*.02,extent.x*Math.sqrt(1-(y/extent.y)**2)), bs*.5 + y, bs*.02);
     arm.rotation.z = side * 0.32;
     arm.userData.phase = i * 0.7;
     group.add(arm);
@@ -460,9 +559,41 @@ export function buildCreature(cfg = {}) {
   parts.tail = addTail(group, tail, bs, mat, darkMat, accentMat);
 
   // Back & extras
+  if (parts.tail) parts.tail.position.z = -extent.z*.88;
   parts.back = addBack(group, back, bs, mat, accentMat);
   parts.extras = parts.back;
 
+  // Lift the whole torso assembly together, keeping the foot pivots fixed.
+  if (legCount) {
+    const lift = Math.max(0, legBase + extent.y*.32 - bs*.5);
+    for (const child of group.children) if (!parts.legs.includes(child)) child.position.y += lift;
+    creature._baseBodyY = body.position.y;
+  }
+  // Attach distinctive details to the torso so breathing carries them along.
+  if (c.elemental) {
+    const energy = new THREE.MeshStandardMaterial({color:elements[c.element],emissive:elements[c.element],
+      emissiveIntensity:c.intensity,roughness:.27});
+    for(let i=-3;i<=3;i++) {
+      const u=i*.21, y=extent.y*Math.sqrt(1-u*u), z=-extent.z*.32;
+      const h=bs*(.15+.12*Math.cos(i*1.7)**2)*c.intensity;
+      if (['water','air'].includes(c.element)) {
+        pad(body,energy,'droplet',u*extent.x,y,z,bs*.054,h*.64,bs*.062);
+      } else {
+        tendril(body,energy,'crest',[u*extent.x,y*.8,z],[u*extent.x*1.18,y+h,z-h*.43],
+          [Math.sin(i)*h*.4,0,h*.32],bs*.084);
+      }
+    }
+  }
+  for(const sign of [-1,1]) {
+    if (c.substance==='plant' || c.metabolism==='photosynthetic') {
+      for(let j=0;j<3;j++) pad(body,mat,'frond',sign*extent.x*.76,extent.y*.5,-j*bs*.11,
+        bs*.32,bs*.054,bs*.1).rotation.z=sign*(.48+j*.18);
+    }
+    if (c.metabolism==='anaerobic' || c.substance==='robotic' || c.metabolism==='synthetic') {
+      for(let j=-1;j<=1;j++) pad(body,darkMat,c.metabolism==='anaerobic'?'vesicle':'vent',
+        sign*extent.x*.97,0,j*extent.z*.22,bs*.054,bs*.108,bs*.036).rotation.x=.32;
+    }
+  }
   creature.parts = parts;
   creature._hasWings = parts.wings.length > 0;
   creature._bodySize = bs;

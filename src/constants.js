@@ -30,6 +30,7 @@ export const ICONS = {
   walk: '<path d="M5 12h13M13 7l5 5-5 5"/>',
   bolt: '<path d="M13 2.5L5 13.5h6l-1 8 8-11h-6l1-8Z"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  more: '<circle cx="5" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.7" fill="currentColor" stroke="none"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   wind: '<path d="M3 8.5h10.5a2.8 2.8 0 1 0-2.8-2.8M3 12.5h15.5a2.8 2.8 0 1 1-2.8 2.8M3 16.5h7.5"/>',
   mouse: '<rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v4"/>',

@@ -1,3 +1,4 @@
+import { faces, torsos, sculpt } from './forms.js';
 import * as THREE from 'three';
 
 // ------------------------------------------------------------------ materials & patterns
@@ -76,6 +77,7 @@ export function surfaceMat(color, surface = 'fur', opts = {}) {
 
 // ------------------------------------------------------------------ geometry primitives
 export function bodyGeo(size = 1, shape = 'round') {
+  if (Object.hasOwn(torsos,shape)) return sculpt(size,shape,false);
   const r = size * 0.5;
   switch (shape) {
     case 'long': {
@@ -109,6 +111,7 @@ export function bodyGeo(size = 1, shape = 'round') {
 }
 
 export function headGeo(size = 0.45, shape = 'round') {
+  if (Object.hasOwn(faces,shape)) return sculpt(size,shape,true);
   switch (shape) {
     case 'long': {
       const g = new THREE.SphereGeometry(size, 32, 22);
@@ -137,16 +140,63 @@ export function headGeo(size = 0.45, shape = 'round') {
   }
 }
 
-export function legGeo(length = 1, thickness = 0.12) {
-  const g = new THREE.CylinderGeometry(thickness * 0.75, thickness * 1.05, length, 18, 6);
-  g.translate(0, -length / 2, 0);
-  return g;
+// Deform a closed UV sphere. The poles stay rounded and the UV seam stays smooth.
+// Each profile gives width, depth and forward offset in units of limb thickness.
+function organicLimb(length, thickness, profile, lateral = () => 0) {
+  const geo = new THREE.SphereGeometry(1, 24, 32);
+  const pos = geo.attributes.position;
+  for (let row = 0; row <= 32; row++) {
+    const t = (1 - Math.cos(Math.PI * row / 32)) / 2;
+    const [width, depth, bend] = profile(t);
+    const cap = Math.sqrt(Math.max(0, 1 - Math.max(0, 1 - t / .16, 1 - (1 - t) / .11) ** 2));
+    for (let col = 0; col <= 24; col++) {
+      const a = 2 * Math.PI * col / 24;
+      pos.setXYZ(row * 25 + col, lateral(t) - thickness * cap * width * Math.cos(a),
+        -length * t, thickness * (bend + cap * depth * Math.sin(a)));
+    }
+  }
+  geo.computeVertexNormals();
+  const normals = geo.attributes.normal;
+  const n = new THREE.Vector3();
+  for (let row = 0; row <= 32; row++) {
+    const first = row * 25;
+    const pole = row === 0 || row === 32;
+    const step = pole ? 1 : 24;
+    n.set(0, 0, 0);
+    for (let i = first; i <= first + 24; i += step) {
+      n.x += normals.getX(i); n.y += normals.getY(i); n.z += normals.getZ(i);
+    }
+    n.normalize();
+    for (let i = first; i <= first + 24; i += step) normals.setXYZ(i, n.x, n.y, n.z);
+  }
+  return geo;
 }
 
-export function armGeo(length = 0.8, thickness = 0.1) {
-  const g = new THREE.CylinderGeometry(thickness * 0.7, thickness * 1.0, length, 16, 5);
-  g.translate(0, -length / 2, 0);
-  return g;
+const bulge = (t, center, span) => Math.exp(-(((t - center) / span) ** 2));
+
+export function legGeo(length = 1, thickness = .12, kind = 'paw', side = 1, front = false) {
+  const insect = kind === 'insect';
+  const compact = kind === 'stubby';
+  const splay = insect ? 1.12 : kind === 'fin' ? .52 : .12;
+  return organicLimb(length, thickness, t => {
+    if (kind === 'fin') return [.85 - .55*t, .8 + 1.55*bulge(t,.71,.32), .6*t];
+    if (insect) return [.72 + .4*bulge(t,.36,.065) - .43*t, .76 - .46*t, -.68*Math.sin(Math.PI*t)];
+    const thigh = bulge(t,.18,.23), calf = bulge(t,.58,.13), ankle = bulge(t,.84,.09);
+    const r = .69 + .65*thigh + .22*calf - .16*ankle;
+    const bend = .59*bulge(t,.4,.19) - .46*bulge(t,.73,.15);
+    return [r, r + .21*thigh + .09*calf, bend * (compact ? .35 : front ? -.65 : 1)];
+  }, t => side * length * splay * (insect ? 1.65*t - 1.21*(Math.sqrt((t-.36)**2 + .0036) - .365) : t));
+}
+
+export function armGeo(length = .8, thickness = .1, kind = 'short') {
+  return organicLimb(length, thickness, t => {
+    if (kind === 'tentacle') {
+      const r = 1.14 - 1.06*t;
+      return [r, r, 1.15*Math.sin(2.15*Math.PI*t)];
+    }
+    const r = .56 + .57*bulge(t,.17,.22) + .32*bulge(t,.61,.15) + .25*bulge(t,.93,.07);
+    return [r, r*1.12, -.87*bulge(t,.48,.23) + .57*t*t];
+  });
 }
 
 export function wingGeo(span = 1.2, kind = 'bat') {
@@ -218,12 +268,14 @@ export const COLOR_SWATCHES = [
 export const PART_SLOTS = [
   {
     id: 'body', label: 'Body', items: [
+      ...Object.keys(torsos).map(value=>({value,label:value[0].toUpperCase()+value.slice(1)})),
       { value: 'round', label: 'Round' }, { value: 'long', label: 'Long' }, { value: 'stocky', label: 'Stocky' },
       { value: 'blob', label: 'Blob' }, { value: 'boxy', label: 'Boxy' }, { value: 'tubed', label: 'Tubed' },
     ],
   },
   {
     id: 'head', label: 'Head', items: [
+      ...Object.keys(faces).map(value=>({value,label:value[0].toUpperCase()+value.slice(1)})),
       { value: 'round', label: 'Round' }, { value: 'long', label: 'Long' }, { value: 'beaked', label: 'Beaked' },
       { value: 'blocky', label: 'Blocky' }, { value: 'insect', label: 'Insect' }, { value: 'skull', label: 'Skull' },
     ],
@@ -254,6 +306,8 @@ export const PART_SLOTS = [
       { value: 'paw', label: 'Paw' }, { value: 'hoof', label: 'Hoof' }, { value: 'claw', label: 'Clawed' },
       { value: 'thin', label: 'Thin' }, { value: 'stubby', label: 'Stubby' }, { value: 'insect', label: 'Insect' },
       { value: 'fin', label: 'Flipper' },
+      { value: 'root', label: 'Roots' }, { value: 'talon', label: 'Talons' },
+      { value: 'piston', label: 'Pistons' }, { value: 'webbed', label: 'Webbed' },
     ],
   },
   {
@@ -266,6 +320,8 @@ export const PART_SLOTS = [
     id: 'armsType', label: 'Arms', items: [
       { value: 'short', label: 'Short' }, { value: 'long', label: 'Long' }, { value: 'claws', label: 'Claws' },
       { value: 'tentacle', label: 'Tentacles' },
+      { value: 'pincer', label: 'Pincers' }, { value: 'vine', label: 'Vines' },
+      { value: 'blade', label: 'Blades' }, { value: 'paddle', label: 'Paddles' },
     ],
   },
   {
@@ -308,7 +364,21 @@ export const PART_SLOTS = [
   },
 ];
 
+export const traits = {
+  element: ['fire','water','air','earth','ice','lightning','lava','shadow','light'],
+  substance: ['natural','stone','copper','iron','plant','robotic','crystal','wood','gold'],
+  metabolism: ['aerobic','anaerobic','photosynthetic','synthetic'],
+};
+export const dimensions = {
+  headScale: ['Head size', .55, 1.65],
+  legLength: ['Leg length', .65, 1.65], legWidth: ['Leg thickness', .5, 1.65],
+  armLength: ['Arm length', .5, 1.6], armWidth: ['Arm thickness', .5, 1.75],
+  intensity: ['Element strength', .1, 1.5],
+};
 export const DEFAULT_ASSEMBLY = {
+  elemental: false, element: 'fire', substance: 'natural', metabolism: 'aerobic',
+  headScale: 1, legLength: 1, legWidth: 1, armLength: 1, armWidth: 1, intensity: 1,
+  legPairs: [], armPairs: [],
   name: 'My creature',
   color: '#8a6a4a',
   accent: '#efe0bd',
@@ -356,6 +426,17 @@ export function normalizeAssembly(cfg = {}) {
     if (LEGACY[key] && LEGACY[key][v]) v = LEGACY[key][v];
     if (SLOT_VALUES[key].has(String(v))) out[key] = key === 'legs' || key === 'arms' ? Number(v) : v;
   }
+  out.elemental = src.elemental === true;
+  for (const [key, values] of Object.entries(traits)) {
+    if (!values.includes(out[key])) out[key] = DEFAULT_ASSEMBLY[key];
+  }
+  for (const [key, [,min,max]] of Object.entries(dimensions)) {
+    const n = Number(out[key]);
+    out[key] = Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : 1;
+  }
+  for (const [key,slot,count] of [['legPairs','legsType',6],['armPairs','armsType',3]]) {
+    out[key] = Array.from({length:count}, (_,i) => SLOT_VALUES[slot].has(src[key]?.[i]) ? src[key][i] : '');
+  }
   // Legacy numeric counts can exceed the tile list; keep them in a legal range.
   out.legs = Math.max(0, Math.min(12, Math.round(Number(out.legs) || 0)));
   out.arms = Math.max(0, Math.min(6, Math.round(Number(out.arms) || 0)));
@@ -387,6 +468,8 @@ export function randomAssembly(rng = Math.random) {
   const legs = pick([0, 2, 4, 4, 4, 6, 6, 8, 8, 10, 12]);
   const arms = pick([0, 0, 2, 2, 2, 4, 4, 6]);
   return normalizeAssembly({
+    elemental: rng() < .32, element: pick(traits.element), substance: pick(traits.substance),
+    metabolism: pick(traits.metabolism),
     name: randomName(rng),
     color,
     accent,
@@ -410,7 +493,7 @@ export function randomAssembly(rng = Math.random) {
 
 // Kept for older code that reads the short part summary.
 export const PARTS = {
-  body: ['round', 'long', 'stocky', 'blob', 'boxy', 'tubed'],
+  body: [...Object.keys(torsos),'round', 'long', 'stocky', 'blob', 'boxy', 'tubed'],
   legs: { min: 0, max: 12 },
   arms: { min: 0, max: 6 },
   wings: ['none', 'bat', 'bird', 'insect', 'fairy'],

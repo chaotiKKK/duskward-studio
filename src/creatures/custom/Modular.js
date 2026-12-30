@@ -104,7 +104,7 @@ export class ModularCreature extends CustomCreature {
       const speed = 6 * statSpeed;
       if (body) body.position.y = this._baseBodyY + Math.abs(Math.sin(t * speed)) * 0.05;
       legs.forEach((l, i) => {
-        const phase = (i % 2 === 0) ? 0 : Math.PI;
+        const phase = l.userData.phase ?? (i % 2) * Math.PI;
         l.rotation.x = Math.sin(t * speed + phase) * 0.35;
       });
       arms.forEach((a, i) => {
@@ -117,7 +117,7 @@ export class ModularCreature extends CustomCreature {
       const speed = 10 * statSpeed;
       if (body) body.position.y = this._baseBodyY + Math.abs(Math.sin(t * speed)) * 0.08;
       legs.forEach((l, i) => {
-        const phase = (i % 2 === 0) ? 0 : Math.PI;
+        const phase = l.userData.phase ?? (i % 2) * Math.PI;
         l.rotation.x = Math.sin(t * speed + phase) * 0.55;
       });
       arms.forEach((a, i) => {
@@ -169,10 +169,13 @@ export class ModularCreature extends CustomCreature {
 
     // Per-leg foot IK: each foot follows the terrain height under it.
     const grounded = this.root.position.y <= 0.05;
-    if (grounded) {
+    if (grounded && (clip === 'idle' || clip === 'walk' || clip === 'run')) {
       const legLen = this._legLength || 0.9;
       const th = (typeof this.terrainHeight === 'function') ? this.terrainHeight : () => 0;
+      const cycle = t * (clip === 'walk' ? 6 : 10) * statSpeed;
       for (const l of legs) {
+        // Leave the returning foot clear of the ground during the swing phase.
+        if (clip !== 'idle' && Math.cos(cycle + (l.userData.phase || 0)) < 0) continue;
         for (let it = 0; it < 3; it++) {
           const foot = new THREE.Vector3(0, -legLen, 0).applyQuaternion(l.quaternion).add(l.position);
           foot.add(this.root.position);
@@ -180,7 +183,7 @@ export class ModularCreature extends CustomCreature {
           const err = foot.y - targetY;
           if (Math.abs(err) < 0.005) break;
           const deriv = legLen * Math.sin(l.rotation.x);
-          l.rotation.x -= (err * 0.6) / Math.max(0.05, Math.abs(deriv));
+          l.rotation.x -= (err * 0.6) / (Math.sign(deriv || 1) * Math.max(0.05, Math.abs(deriv)));
           l.rotation.x = Math.max(-1.1, Math.min(1.1, l.rotation.x));
         }
       }

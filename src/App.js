@@ -24,7 +24,7 @@ export class App extends RenderMixin {
     super();
     this.root = root;
     this.state = {
-      tab: 'model', view: 'studio', empty: false, panelOpen: false,
+      tab: 'model', view: 'studio', empty: false, panelOpen: false, moreOpen: false,
       recipe: null, creatureRecipe: null, levelRecipe: null, levelPreset: 'sunset',
       adapter: null, plan: null,
       building: false, buildLabel: '', playLoading: false, lastBuildMs: 0,
@@ -37,7 +37,7 @@ export class App extends RenderMixin {
       draft: '', heroDraft: '', toastTimer: 0, forgeSub: DEFAULT_LOADING_TEXT, forgeProgress: 0, forgeStep: 0,
       qualityMode: 'auto', qualityTier: 'high', qualityFps: 60, qualityTick: 0,
       update: { status: 'idle', version: '', percent: 0, url: '' },
-      creatorOpen: false, savedCreatures: [], creatorMode: 'parts', partsCfg: null,
+      creatorOpen: false, photoOpen: false, savedCreatures: [], creatorMode: 'parts', partsCfg: null,
       hallOpen: false, hallCreatures: [], hallLoading: false, editingRemoteId: null,
       recording: null, exportingGLB: false,
     };
@@ -81,7 +81,7 @@ export class App extends RenderMixin {
     // boot: forge the hero creature
     this.$('#empty').classList.remove('show');
     this.loadSavedCreatures();
-    if (isOnlineEnabled()) syncLocalCreatures(this.state.savedCreatures).then(() => this.persistSavedCreatures()).catch(() => {});
+    if (isOnlineEnabled()) syncLocalCreatures(this.state.savedCreatures.filter((c) => !c.photoId && !c.glbId && !c.localOnly)).then(() => this.persistSavedCreatures()).catch(() => {});
     this.renderAll();
     this.last = performance.now();
     requestAnimationFrame(this.frame);
@@ -108,19 +108,20 @@ export class App extends RenderMixin {
           </nav>
         </div>
         <div class="top-actions">
-          <div class="tabs" role="tablist" aria-label="Workspace">
-            <button class="tab-btn" role="tab" data-tab="model">Model</button>
-            <button class="tab-btn" role="tab" data-tab="animate">Animate</button>
-            <button class="tab-btn" role="tab" data-tab="effects">Effects</button>
-            <button class="tab-btn" role="tab" data-tab="levels">Levels</button>
-            <button class="tab-btn" role="tab" data-tab="play">Play</button>
-          </div>
+          <nav class="tabs" aria-label="Workspace">
+            <button class="tab-btn" type="button" data-tab="model">Model</button>
+            <button class="tab-btn" type="button" data-tab="animate">Animate</button>
+            <button class="tab-btn" type="button" data-tab="effects">Effects</button>
+            <button class="tab-btn" type="button" data-tab="levels">Levels</button>
+            <button class="tab-btn" type="button" data-tab="play">Play</button>
+          </nav>
           <button class="icon-btn" type="button" data-action="creator" title="Create a creature" aria-label="Create a creature">${ico('plus')}</button>
           <button class="icon-btn" type="button" data-action="hall" title="Hall of Fame" aria-label="Hall of Fame">${ico('spark')}</button>
           <button class="update-pill" id="update-pill" type="button" data-action="update" style="display:none"></button>
           <button class="icon-btn" type="button" data-action="capture" title="Save screenshot (P)" aria-label="Save screenshot">${ico('camera')}</button>
           <button class="icon-btn" type="button" data-action="share" title="Copy share link" aria-label="Copy share link">${ico('link')}</button>
           <button class="icon-btn" type="button" data-action="fullscreen" title="Toggle fullscreen" aria-label="Toggle fullscreen">${ico('expand')}</button>
+          <button class="icon-btn more-btn" type="button" data-action="more" title="More actions" aria-label="More actions" aria-haspopup="dialog" aria-expanded="false" aria-controls="more-sheet">${ico('more')}</button>
         </div>
       </header>
       <nav class="rail" aria-label="Shortcuts">
@@ -135,7 +136,7 @@ export class App extends RenderMixin {
       </nav>
       <div class="workspace">
         <div class="panel-scrim" data-action="close-panel" aria-hidden="true"></div>
-        <aside class="leftpanel" id="leftpanel" aria-label="Inspector">
+        <aside class="leftpanel" id="leftpanel" aria-label="Inspector" tabindex="-1">
           <div class="left-scroll" id="left-scroll"></div>
           <div class="prompt-dock" id="prompt-dock"></div>
         </aside>
@@ -183,8 +184,15 @@ export class App extends RenderMixin {
           </div>
         </section>
       </div>
+      <nav class="bottom-nav" id="bottom-nav" aria-label="Main">
+        <button class="bnav-btn" type="button" data-tab="model">${ico('paw')}<span>Model</span></button>
+        <button class="bnav-btn" type="button" data-tab="animate">${ico('walk')}<span>Animate</span></button>
+        <button class="bnav-btn" type="button" data-tab="effects">${ico('spark')}<span>Effects</span></button>
+        <button class="bnav-btn" type="button" data-tab="levels">${ico('arch')}<span>Levels</span></button>
+        <button class="bnav-btn" type="button" data-tab="play">${ico('play')}<span>Play</span></button>
+      </nav>
       <div class="creator-backdrop" id="creator-backdrop" style="display:none" data-action="creator-close"></div>
-      <div class="creator-modal" id="creator-modal" style="display:none" role="dialog" aria-label="Creature creator">
+      <div class="creator-modal" id="creator-modal" style="display:none" role="dialog" aria-modal="true" aria-label="Creature creator" tabindex="-1">
         <div class="creator-card">
           <div class="creator-head">
             <span class="overline">Creature creator</span>
@@ -194,7 +202,7 @@ export class App extends RenderMixin {
         </div>
       </div>
       <div class="creator-backdrop" id="hall-backdrop" style="display:none" data-action="hall-close"></div>
-      <div class="creator-modal" id="hall-modal" style="display:none" role="dialog" aria-label="Hall of Fame">
+      <div class="creator-modal" id="hall-modal" style="display:none" role="dialog" aria-modal="true" aria-label="Hall of Fame" tabindex="-1">
         <div class="creator-card">
           <div class="creator-head">
             <span class="overline">Hall of Fame</span>
@@ -202,6 +210,27 @@ export class App extends RenderMixin {
           </div>
           <div class="creator-body" id="hall-body"></div>
         </div>
+      </div>
+      <div class="creator-backdrop" id="photo-backdrop" style="display:none" data-action="photo-close"></div>
+      <div class="creator-modal" id="photo-modal" style="display:none" role="dialog" aria-modal="true" aria-label="Photo import" tabindex="-1">
+        <div class="creator-card photo-card">
+          <div class="creator-head">
+            <span class="overline">Photo import — local</span>
+            <button class="icon-btn" type="button" data-action="photo-close" aria-label="Close photo import">${ico('close')}</button>
+          </div>
+          <div class="creator-body" id="photo-body"></div>
+        </div>
+      </div>
+      <div class="more-backdrop" id="more-backdrop" style="display:none" data-action="more-close" aria-hidden="true"></div>
+      <div class="more-sheet" id="more-sheet" style="display:none" role="dialog" aria-modal="true" aria-label="More actions" tabindex="-1">
+        <div class="more-title">More</div>
+        <button class="more-item" type="button" data-action="photo">${ico('camera')}<span>Photo creature</span></button>
+        <button class="more-item" type="button" data-action="hall">${ico('spark')}<span>Hall of Fame</span></button>
+        <button class="more-item" type="button" data-action="capture">${ico('camera')}<span>Save screenshot</span></button>
+        <button class="more-item" type="button" data-action="share">${ico('link')}<span>Copy share link</span></button>
+        <button class="more-item" type="button" data-action="fullscreen">${ico('expand')}<span>Toggle fullscreen</span></button>
+        <button class="more-item" type="button" data-action="replay">${ico('repeat')}<span>Replay build</span></button>
+        <button class="more-item" type="button" data-action="about">${ico('info')}<span>About Duskward Studio</span></button>
       </div>`;
   }
 
@@ -222,7 +251,12 @@ export class App extends RenderMixin {
       if (d.quality) { this.applyQualityMode(d.quality); return; }
       if (d.replayStage !== undefined) { this.startReplay(parseInt(d.replayStage, 10) || 0); return; }
       if (!d.action) return;
+      if (this.state.moreOpen && d.action !== 'more' && d.action !== 'more-close') this.setMore(false);
       switch (d.action) {
+        case 'more': this.toggleMore(); break;
+        case 'more-close': this.setMore(false); break;
+        case 'photo': this.openPhotoStudio(); break;
+        case 'photo-close': this.closePhotoStudio(); break;
         case 'toggle-panel': this.togglePanel(); break;
         case 'close-panel': this.setPanel(false); break;
         case 'new': this.setPanel(false); this.goEmpty(); break;
@@ -307,70 +341,88 @@ export class App extends RenderMixin {
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('resize', this.onResize);
 
-    // pointer controls for play mode (mouse + touch)
-    const activePointers = new Map();
-    const releaseSprintIfNone = () => {
-      if (![...activePointers.values()].some((v) => v.kind === 'sprint')) this.levelWorld.setKey('sprint', false);
+    // touch controls for play mode: analog stick on the left, buttons on the right
+    const activeTouches = new Map();
+    let stickPointer = null;
+    const STICK_TRAVEL = 34;
+    const setStick = (x, y) => {
+      this.levelWorld.setStick(x, y);
+      const knob = this.$('.touch-stick-knob');
+      if (knob) knob.style.transform = `translate(${(x * STICK_TRAVEL).toFixed(1)}px, ${(y * STICK_TRAVEL).toFixed(1)}px)`;
+      const el = this.$('.touch-stick');
+      if (el) el.classList.toggle('active', Math.hypot(x, y) > 0.01);
+    };
+    this._resetStick = () => {
+      stickPointer = null;
+      setStick(0, 0);
+      const el = this.$('.touch-stick');
+      if (el) el.classList.remove('active', 'dragging');
+    };
+    const updateStick = (e) => {
+      const el = this.$('.touch-stick');
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const maxR = Math.max(28, r.width * 0.34);
+      let dx = (e.clientX - cx) / maxR, dy = (e.clientY - cy) / maxR;
+      const len = Math.hypot(dx, dy);
+      if (len > 1) { dx /= len; dy /= len; }
+      if (Math.hypot(dx, dy) < 0.14) { dx = 0; dy = 0; }
+      setStick(dx, dy);
     };
     this.root.addEventListener('pointerdown', (e) => {
-      const btn = e.target && e.target.closest ? e.target.closest('[data-touch-key],[data-touch-sprint],[data-touch-action],[data-touch-restart]') : null;
-      if (!btn) return;
-      // only handle primary button / touch
       if (e.button !== 0 && e.pointerType === 'mouse') return;
+      const stick = e.target && e.target.closest ? e.target.closest('[data-touch-stick]') : null;
+      if (stick) {
+        e.preventDefault();
+        stickPointer = e.pointerId;
+        try { stick.setPointerCapture?.(e.pointerId); } catch (_) { /* ignore */ }
+        stick.classList.add('dragging');
+        updateStick(e);
+        return;
+      }
+      const btn = e.target && e.target.closest ? e.target.closest('[data-touch-sprint],[data-touch-action],[data-touch-restart]') : null;
+      if (!btn) return;
       e.preventDefault();
       try { btn.setPointerCapture?.(e.pointerId); } catch (_) { /* ignore */ }
-      if (btn.hasAttribute('data-touch-key')) {
-        const key = btn.dataset.touchKey;
-        this.levelWorld.setKey(key, true);
-        activePointers.set(e.pointerId, { kind: 'key', key });
-      } else if (btn.hasAttribute('data-touch-sprint')) {
+      if (btn.hasAttribute('data-touch-sprint')) {
         this.levelWorld.setKey('sprint', true);
-        activePointers.set(e.pointerId, { kind: 'sprint' });
+        activeTouches.set(e.pointerId, { kind: 'sprint', btn });
       } else if (btn.hasAttribute('data-touch-action')) {
         this.doPlayAction();
-        activePointers.set(e.pointerId, { kind: 'action' });
+        activeTouches.set(e.pointerId, { kind: 'action', btn });
       } else if (btn.hasAttribute('data-touch-restart')) {
         this.restartPlay();
-        activePointers.set(e.pointerId, { kind: 'action' });
+        activeTouches.set(e.pointerId, { kind: 'action', btn });
       }
+      btn.classList.add('pressed');
     });
 
     this.root.addEventListener('pointermove', (e) => {
-      const info = activePointers.get(e.pointerId);
-      if (!info || info.kind !== 'key') return;
-      const el = document.elementFromPoint(e.clientX, e.clientY);
-      const btn = el && el.closest ? el.closest('[data-touch-key]') : null;
-      const newKey = btn ? btn.dataset.touchKey : null;
-      if (newKey === info.key) return;
-      this.levelWorld.setKey(info.key, false);
-      if (newKey) this.levelWorld.setKey(newKey, true);
-      if (newKey) info.key = newKey; else activePointers.delete(e.pointerId);
+      if (e.pointerId === stickPointer) updateStick(e);
     });
 
     const endPointer = (e) => {
-      const info = activePointers.get(e.pointerId);
+      if (e.pointerId === stickPointer) {
+        this._resetStick();
+        return;
+      }
+      const info = activeTouches.get(e.pointerId);
       if (!info) return;
-      if (info.kind === 'key') this.levelWorld.setKey(info.key, false);
-      activePointers.delete(e.pointerId);
-      releaseSprintIfNone();
+      if (info.kind === 'sprint') this.levelWorld.setKey('sprint', false);
+      info.btn.classList.remove('pressed');
+      activeTouches.delete(e.pointerId);
     };
     this.root.addEventListener('pointerup', endPointer);
     this.root.addEventListener('pointercancel', endPointer);
-    this.root.addEventListener('pointerleave', (e) => {
-      // only release if the pointer left the button area
-      const info = activePointers.get(e.pointerId);
-      if (!info || info.kind !== 'key') return;
-      const el = document.elementFromPoint(e.clientX, e.clientY);
-      const btn = el && el.closest ? el.closest('[data-touch-key]') : null;
-      if (btn && btn.dataset.touchKey === info.key) return;
-      this.levelWorld.setKey(info.key, false);
-      activePointers.delete(e.pointerId);
-      releaseSprintIfNone();
+    this.root.addEventListener('contextmenu', (e) => {
+      if (e.target && e.target.closest && e.target.closest('.touch-pad')) e.preventDefault();
     });
   }
 
   onResize() {
     if (this.state.panelOpen && window.innerWidth > 820) this.setPanel(false);
+    this.applyPanelA11y();
     const stage = this.$('#stage');
     if (!stage) return;
     this.world.resize();
@@ -378,6 +430,7 @@ export class App extends RenderMixin {
   }
 
   setPanel(open) {
+    const was = this.state.panelOpen;
     this.state.panelOpen = !!open;
     this.root.classList.toggle('panel-open', this.state.panelOpen);
     const btn = this.$('.menu-btn');
@@ -385,10 +438,103 @@ export class App extends RenderMixin {
       btn.setAttribute('aria-expanded', this.state.panelOpen ? 'true' : 'false');
       btn.setAttribute('aria-label', this.state.panelOpen ? 'Close inspector' : 'Open inspector');
     }
+    this.applyPanelA11y();
+    if (window.matchMedia('(max-width: 820px)').matches) {
+      const lp = this.$('#leftpanel');
+      if (this.state.panelOpen && !was) {
+        this._panelReturn = document.activeElement;
+        const focusPanel = (tries = 0) => {
+          if (!this.state.panelOpen || !lp) return;
+          try { lp.focus({ preventScroll: true }); } catch (_) { /* ignore */ }
+          if (!lp.contains(document.activeElement) && tries < 60) setTimeout(() => focusPanel(tries + 1), 25);
+        };
+        setTimeout(() => focusPanel(0), 0);
+      } else if (!this.state.panelOpen && was) {
+        if (lp && lp.contains(document.activeElement)) btn?.focus();
+      }
+    }
+  }
+
+  applyPanelA11y() {
+    const lp = this.$('#leftpanel');
+    if (!lp) return;
+    const hidden = window.matchMedia('(max-width: 820px)').matches && !this.state.panelOpen;
+    if (hidden) { lp.setAttribute('inert', ''); lp.setAttribute('aria-hidden', 'true'); }
+    else { lp.removeAttribute('inert'); lp.removeAttribute('aria-hidden'); }
   }
 
   togglePanel() {
     this.setPanel(!this.state.panelOpen);
+  }
+
+  toggleMore() {
+    this.setMore(!this.state.moreOpen);
+  }
+
+  setMore(open, opts = {}) {
+    const next = !!open;
+    const was = this.state.moreOpen;
+    if (was === next) return;
+    if (next) {
+      this._moreReturn = document.activeElement;
+      this.setPanel(false);
+    }
+    this.state.moreOpen = next;
+    const backdrop = this.$('#more-backdrop');
+    const sheet = this.$('#more-sheet');
+    const btn = this.$('.more-btn');
+    if (backdrop) backdrop.style.display = next ? 'block' : 'none';
+    if (sheet) sheet.style.display = next ? 'flex' : 'none';
+    if (btn) btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+    if (next) this.focusDialog(sheet);
+    else if (was && opts.restore !== false) this.restoreFocus(this._moreReturn);
+  }
+
+  getDialog() {
+    if (this.state.moreOpen) return this.$('#more-sheet');
+    if (this.state.photoOpen) return this.$('#photo-modal');
+    if (this.state.creatorOpen) return this.$('#creator-modal');
+    if (this.state.hallOpen) return this.$('#hall-modal');
+    return null;
+  }
+
+  closeDialog(dialog) {
+    if (!dialog) return;
+    if (dialog.id === 'more-sheet') this.setMore(false);
+    else if (dialog.id === 'photo-modal') this.closePhotoStudio();
+    else if (dialog.id === 'creator-modal') this.closeCreator();
+    else if (dialog.id === 'hall-modal') this.closeHall();
+  }
+
+  focusDialog(dialog) {
+    if (!dialog) return;
+    const items = this.focusableIn(dialog);
+    const target = items[0] || dialog;
+    try { target.focus({ preventScroll: true }); } catch (_) { target.focus(); }
+  }
+
+  focusableIn(container) {
+    const sel = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+    return Array.from(container.querySelectorAll(sel)).filter((el) => el.getClientRects().length > 0);
+  }
+
+  trapTab(e, dialog) {
+    const items = this.focusableIn(dialog);
+    if (!items.length) { e.preventDefault(); dialog.focus(); return; }
+    const first = items[0], last = items[items.length - 1];
+    const active = document.activeElement;
+    if (e.shiftKey && (active === first || active === dialog)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+    else if (!dialog.contains(active)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+  }
+
+  restoreFocus(el) {
+    if (el && el.isConnected && typeof el.focus === 'function') {
+      try { el.focus({ preventScroll: true }); return; } catch (_) { /* ignore */ }
+    }
+    const fallback = this.$('.menu-btn');
+    if (fallback && fallback.getClientRects().length) fallback.focus();
+    else this.$('#gl')?.focus();
   }
 
   toggleFullscreen() {
@@ -400,10 +546,17 @@ export class App extends RenderMixin {
 
   releaseKeys() {
     for (const k of ['forward', 'back', 'left', 'right', 'sprint']) this.levelWorld.setKey(k, false);
+    this._resetStick?.();
   }
 
   onKeyDown(e) {
     const s = this.state;
+    const dialog = this.getDialog();
+    if (dialog) {
+      if (e.code === 'Escape') { e.preventDefault(); this.closeDialog(dialog); return; }
+      if (e.code === 'Tab') this.trapTab(e, dialog);
+      return;
+    }
     if (e.code === 'Escape' && s.panelOpen) { e.preventDefault(); this.setPanel(false); return; }
     const tag = (e.target && e.target.tagName ? e.target.tagName : '').toLowerCase();
     const typing = tag === 'textarea' || tag === 'input';
@@ -788,13 +941,88 @@ export class App extends RenderMixin {
   }
 
   toggleCreator() {
-    this.state.creatorOpen = !this.state.creatorOpen;
+    if (this.state.creatorOpen) { this.closeCreator(); return; }
+    this._creatorReturn = document.activeElement;
+    this.setMore(false, { restore: false });
+    this.state.creatorOpen = true;
     this.renderCreator();
+    this.focusDialog(this.$('#creator-modal'));
   }
 
   closeCreator() {
+    const was = this.state.creatorOpen;
     this.state.creatorOpen = false;
     this.renderCreator();
+    if (!was) return;
+    const el = this._creatorReturn;
+    this._creatorReturn = null;
+    if (el) this.restoreFocus(el);
+  }
+
+  openPhotoStudio() {
+    if (this.state.photoOpen) return;
+    this._photoReturn = document.activeElement;
+    this.setMore(false, { restore: false });
+    if (this.state.creatorOpen) { this.state.creatorOpen = false; this.renderCreator(); }
+    this.state.photoOpen = true;
+    const bd = this.$('#photo-backdrop');
+    const modal = this.$('#photo-modal');
+    if (bd) bd.style.display = 'block';
+    if (modal) modal.style.display = 'flex';
+    import('./photo/photoStudio.js').then(({ mountPhotoStudio }) => {
+      if (!this.state.photoOpen) return;
+      this._photoCleanup?.();
+      this._photoCleanup = mountPhotoStudio(this);
+      this.focusDialog(this.$('#photo-modal'));
+    }).catch((err) => {
+      console.error('[photo] open failed', err);
+      this.showToast('Photo import could not open: ' + esc(err.message || String(err)), 4200);
+      this.closePhotoStudio();
+    });
+  }
+
+  closePhotoStudio() {
+    if (!this.state.photoOpen) return;
+    this.state.photoOpen = false;
+    this._photoCleanup?.();
+    this._photoCleanup = null;
+    const bd = this.$('#photo-backdrop');
+    const modal = this.$('#photo-modal');
+    if (bd) bd.style.display = 'none';
+    if (modal) modal.style.display = 'none';
+    const el = this._photoReturn;
+    this._photoReturn = null;
+    if (el) this.restoreFocus(el);
+  }
+
+  registerLocalModel({ id, name, kind = 'photo' }) {
+    const key = kind === 'glb' ? 'glbId' : 'photoId';
+    const list = (this.state.savedCreatures || []).filter((c) => c[key] !== id);
+    list.unshift({ name: name || (kind === 'glb' ? 'Imported model' : 'Photo creature'), prompt: `${kind} model ${name || 'creature'}`, [key]: id, localOnly: true });
+    this.state.savedCreatures = list.slice(0, 40);
+    this.persistSavedCreatures();
+    if (this.state.creatorOpen) this.renderCreator();
+  }
+
+  removeLocalModel(id) {
+    this.state.savedCreatures = (this.state.savedCreatures || []).filter((c) => c.photoId !== id && c.glbId !== id);
+    this.persistSavedCreatures();
+    if (this.state.creatorOpen) this.renderCreator();
+  }
+
+  async loadLocalModel(id, kind = 'photo') {
+    try {
+      const { getPhotoRecord } = await import('./photo/photoStore.js');
+      const rec = await getPhotoRecord(id);
+      if (!rec) { this.showToast('This local model was not found on this device.', 3200); return; }
+      const custom = kind === 'glb' ? 'glb' : 'photo';
+      const name = rec.name || (custom === 'glb' ? 'Imported model' : 'Photo creature');
+      const recipe = { kind: 'creature', source: 'custom', custom, name, prompt: `${custom} model ${name}`, options: rec.options || {} };
+      await this.buildCreature(recipe);
+    } catch (err) {
+      console.error('[local model] failed', err);
+      this.showToast('Could not open the local model: ' + esc(err.message || String(err)), 4400);
+    }
   }
 
   renderCreator() {
@@ -925,6 +1153,7 @@ export class App extends RenderMixin {
         <button class="cta-btn" type="button" data-action="creator-forge">Forge creature</button>
         <button class="cta-btn secondary" type="button" data-action="creator-save">Save recipe</button>
         <button class="cta-btn secondary" type="button" data-action="creator-surprise">Surprise me</button>
+        <button class="cta-btn secondary" type="button" data-action="photo">Photo import</button>
         <label class="creator-live"><input id="cr-live" type="checkbox"> Live preview</label>
       </div>
       <div class="section-title"><span>Saved creatures</span><small>${saved.length}</small></div>
@@ -1063,6 +1292,13 @@ export class App extends RenderMixin {
     const list = this.state.savedCreatures || [];
     const cfg = list[idx];
     if (!cfg) return;
+    if (cfg.photoId || cfg.glbId) {
+      const id = cfg.photoId || cfg.glbId;
+      const kind = cfg.glbId ? 'glb' : 'photo';
+      this.closeCreator();
+      this.loadLocalModel(id, kind);
+      return;
+    }
     if (cfg.assembly) {
       this.state.partsCfg = normalizeAssembly(cfg.assembly);
       this.closeCreator();
@@ -1082,6 +1318,11 @@ export class App extends RenderMixin {
   deleteSavedCreature(idx) {
     const list = this.state.savedCreatures || [];
     if (idx < 0 || idx >= list.length) return;
+    const removed = list[idx];
+    if (removed && (removed.photoId || removed.glbId)) {
+      const id = removed.photoId || removed.glbId;
+      import('./photo/photoStore.js').then(({ deletePhotoRecord }) => deletePhotoRecord(id)).catch(() => {});
+    }
     list.splice(idx, 1);
     this.state.savedCreatures = list;
     this.persistSavedCreatures();
@@ -1138,13 +1379,22 @@ export class App extends RenderMixin {
 
   // ------------------------------------------------------------------ Hall of Fame
   async toggleHall() {
-    this.state.hallOpen = !this.state.hallOpen;
-    if (this.state.hallOpen && isOnlineEnabled()) await this.refreshHall();
+    if (this.state.hallOpen) { await this.closeHall(); return; }
+    this._hallReturn = document.activeElement;
+    this.setMore(false, { restore: false });
+    this.state.hallOpen = true;
+    if (isOnlineEnabled()) await this.refreshHall();
     else this.renderHall();
+    this.focusDialog(this.$('#hall-modal'));
   }
   async closeHall() {
+    const was = this.state.hallOpen;
     this.state.hallOpen = false;
     this.renderHall();
+    if (!was) return;
+    const el = this._hallReturn;
+    this._hallReturn = null;
+    if (el) this.restoreFocus(el);
   }
   async refreshHall() {
     this.state.hallLoading = true;

@@ -2,10 +2,22 @@
   "appId": "com.duskward.studio",
   "appName": "Duskward Studio",
   "webDir": "dist",
+  "backgroundColor": "#0a0b0e",
+  "loggingBehavior": "debug",
+  "server": {
+    "hostname": "localhost",
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "useLegacyBridge": false
+  },
   "plugins": {
     "SystemBars": {
       "style": "DARK",
-      "insetsHandling": "native"
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "cover"
     }
   }
 }

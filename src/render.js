@@ -34,16 +34,18 @@ export class RenderMixin {
   renderTabs() {
     const s = this.state;
     const studio = s.tab === 'model' || s.tab === 'animate' || s.tab === 'effects';
-    this.root.querySelectorAll('.tab-btn').forEach((b) => {
+    this.root.querySelectorAll('.tab-btn, .bnav-btn').forEach((b) => {
       const on = b.dataset.tab === s.tab;
       b.classList.toggle('active', on);
-      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
     this.root.querySelectorAll('.rail-btn[data-rail]').forEach((b) => {
       const r = b.dataset.rail;
       const on = (r === 'character' && studio) || (r === 'levels' && s.tab === 'levels') || (r === 'play' && s.tab === 'play');
       b.classList.toggle('active', on);
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
+    this.root.classList.toggle('play-active', !!(s.tab === 'play' && s.view === 'play'));
   }
 
   renderPromptDock() {
@@ -467,11 +469,12 @@ export class RenderMixin {
         <div class="kbd-row"><span class="kbd">R</span> Restart at the trailhead</div>
         <div class="kbd-row"><span class="kbd">Esc</span> Exit back to the studio</div>
         <div class="kbd-row"><span class="kbd">Pad</span> Left stick moves · A action · RB sprint · Start restart</div>
+        <div class="kbd-row"><span class="kbd">Touch</span> Drag the stick to move and steer · hold Sprint · Action button</div>
       </div>
       <div class="info-card">
         <h4>Rune shard hunt</h4>
         <p>${(this.levelWorld.shardTotal || 8)} glowing rune shards wait along the trail${swimmer ? ' — your swimmer finds them around the pond' : ''}. Touch each one to collect it. The timer runs from the trailhead; <b>R</b> restarts the run.</p>
-        <p>Watch for red spikes, dark pits and hostile creatures. Each hazard costs health. Your attack clip strikes enemies in reach, with damage set by the attack stat. If health reaches zero, the run ends — press <b>R</b> or use the panel to restart.</p>
+        <p>Watch for red spikes and dark pits. Each hazard costs health. If health reaches zero, the run ends — press <b>R</b> or use the panel to restart.</p>
       </div>
       <div class="meta-box">
         <div class="meta-title">Playable rig</div>
@@ -582,7 +585,6 @@ export class RenderMixin {
             <span>Time <b id="play-timer">0.0 s</b></span>
             <span>Best <b id="play-best">${best ? `${best.time.toFixed(1)} s` : '—'}</b></span>
             <span id="play-health-wrap">HP <b id="play-health">${Math.max(0, Math.round(this.levelWorld.health))}/${Math.round(this.levelWorld.maxHealth)}</b></span>
-            <span>Foes <b id="play-foes">${this.levelWorld.enemies.filter((e) => !e.dead).length}</b></span>
           </div>
         </div>
         <button class="play-exit" type="button" data-action="exit-play">${ico('close')} Exit play <span class="key" style="height:18px;min-width:20px;font-size:9px">Esc</span></button>
@@ -597,18 +599,14 @@ export class RenderMixin {
         <span class="play-now">Now <b id="play-now-clip">Idle</b></span>
       </div>
       <div class="touch-pad" aria-label="Touch controls">
-        <div class="touch-dpad">
-          <button class="touch-btn touch-up" type="button" data-touch-key="forward" aria-label="Forward">▲</button>
-          <div class="touch-mid-row">
-            <button class="touch-btn touch-left" type="button" data-touch-key="left" aria-label="Left">◀</button>
-            <button class="touch-btn touch-right" type="button" data-touch-key="right" aria-label="Right">▶</button>
-          </div>
-          <button class="touch-btn touch-down" type="button" data-touch-key="back" aria-label="Back">▼</button>
+        <div class="touch-stick" data-touch-stick role="group" aria-label="Drag to move and steer">
+          <span class="touch-stick-ring" aria-hidden="true"></span>
+          <span class="touch-stick-knob" aria-hidden="true"></span>
         </div>
         <div class="touch-side">
-          <button class="touch-btn touch-sprint" type="button" data-touch-sprint aria-label="Sprint">Sprint</button>
-          <button class="touch-btn touch-action" type="button" data-touch-action aria-label="Action">${ico('bolt')}</button>
-          <button class="touch-btn touch-restart" type="button" data-touch-restart aria-label="Restart">↻</button>
+          <button class="touch-btn touch-sprint" type="button" data-touch-sprint aria-label="Hold to sprint">Sprint</button>
+          <button class="touch-btn touch-action" type="button" data-touch-action aria-label="Action">${ico('bolt')} Action</button>
+          <button class="touch-btn touch-restart" type="button" data-touch-restart aria-label="Restart run">↻</button>
         </div>
       </div>
       <div class="play-death" id="play-death" style="display:none">
@@ -651,11 +649,6 @@ export class RenderMixin {
     if (hpEl) {
       const txt = `${Math.max(0, Math.round(lw.health))}/${Math.round(lw.maxHealth)}`;
       if (hpEl.textContent !== txt) hpEl.textContent = txt;
-    }
-    const foesEl = this.$('#play-foes');
-    if (foesEl) {
-      const txt = String(lw.enemies.filter((e) => !e.dead).length);
-      if (foesEl.textContent !== txt) foesEl.textContent = txt;
     }
     const death = this.$('#play-death');
     if (death) {

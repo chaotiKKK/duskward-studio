@@ -123,7 +123,8 @@ export class FlowMixin {
   async setTab(tab) {
     const s = this.state;
     if (this.recordingBusy()) return;
-    this.setPanel?.(false);
+    if (tab === 'levels' || tab === 'play') this.setPanel?.(false);
+    if (s.moreOpen) this.setMore?.(false, { restore: false });
     if (s.building && (tab === 'play' || tab === 'levels')) { this.showToast('Still forging — one moment.'); return; }
     if (s.tab === tab) {
       if (tab === 'play' && s.view !== 'play' && !s.playAdapter && !s.playLoading) await this.enterPlay();
