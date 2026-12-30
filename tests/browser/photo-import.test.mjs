@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,19 +39,30 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 const check = (name, ok, extra = '') => assert.ok(ok, `${name}${extra ? ' :: ' + extra : ''}`);
 
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.once('error', reject);
+    srv.listen(0, '127.0.0.1', () => { const { port } = srv.address(); srv.close(() => resolve(port)); });
+  });
+}
+
 test('photo import: local segmentation, editable mask, 3D model, library, GLB roundtrip and mobile', { timeout: 300000 }, async () => {
+const port = await freePort();
 const server = await createServer({
   root, logLevel: 'error',
-  server: { host: '127.0.0.1', port: 5392, strictPort: true },
+  server: { host: '127.0.0.1', port, strictPort: true },
   optimizeDeps: { include: ['three/addons/loaders/GLTFLoader.js', 'three/addons/exporters/GLTFExporter.js'] },
 });
 await server.listen();
-const browser = await chromium.launch({ executablePath: chromePath, headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+let browser;
+let page;
 const errors = [];
-page.on('pageerror', (e) => errors.push(String(e)));
 try {
-  await page.goto('http://127.0.0.1:5392/', { waitUntil: 'load', timeout: 60000 });
+  browser = await chromium.launch({ executablePath: chromePath, headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'load', timeout: 60000 });
   await page.waitForFunction(() => !!window.__duskward, null, { timeout: 60000 });
   await page.waitForFunction(() => { const a = window.__duskward; return a?.state && !a.state.building && !!a.state.adapter; }, null, { timeout: 240000 });
 
@@ -211,7 +223,7 @@ try {
   const mob = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const mobErrors = [];
   mob.on('pageerror', (e) => mobErrors.push(String(e)));
-  await mob.goto('http://127.0.0.1:5392/', { waitUntil: 'load', timeout: 60000 });
+  await mob.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'load', timeout: 60000 });
   await mob.waitForFunction(() => !!window.__duskward, null, { timeout: 60000 });
   await mob.waitForFunction(() => { const a = window.__duskward; return a?.state && !a.state.building && !!a.state.adapter; }, null, { timeout: 240000 });
   await mob.locator('.more-btn').click();
@@ -230,7 +242,10 @@ try {
 
   check('no page errors', errors.length === 0, errors.join(' | '));
 } finally {
-  await browser?.close().catch(() => {});
-  await server.close().catch(() => {});
+  // Never let a stuck browser or socket keep the test runner alive.
+  const limit = (p, ms) => Promise.race([Promise.resolve(p).catch(() => {}), new Promise((r) => setTimeout(r, ms))]);
+  await limit(browser?.close(), 8000);
+  try { server.httpServer?.closeAllConnections?.(); } catch (_) { /* ignore */ }
+  await limit(server.close(), 5000);
 }
 });
