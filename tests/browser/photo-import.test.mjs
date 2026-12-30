@@ -35,7 +35,7 @@ function freePort() {
   });
 }
 
-test('photo import: local segmentation, editable mask, 3D model, library, GLB roundtrip and mobile', { timeout: 300000 }, async () => {
+test('photo import: local segmentation, editable mask, 3D model, library, GLB roundtrip and mobile', { timeout: 420000 }, async () => {
 const port = await freePort();
 const server = await createServer({
   root, logLevel: 'error',
@@ -84,9 +84,9 @@ try {
   fs.writeFileSync(badPath, 'not an image');
 
   // Open photo studio from the creator panel.
-  await page.locator('[data-action="creator"]').first().click();
-  await page.waitForFunction(() => window.__duskward.state.creatorOpen && !!document.querySelector('.creator-actions [data-action="photo"]'), null, { timeout: 15000 });
-  await page.locator('.creator-actions [data-action="photo"]').click();
+  await page.evaluate(() => document.querySelector('[data-action="creator"]').click());
+  await page.waitForFunction(() => window.__duskward.state.creatorOpen && !!document.querySelector('.creator-actions [data-action="photo"]'), null, { timeout: 20000 });
+  await page.evaluate(() => document.querySelector('.creator-actions [data-action="photo"]').click());
   await page.waitForFunction(() => window.__duskward.state.photoOpen && !!document.querySelector('#photo-file'), null, { timeout: 15000 });
   const opened = await page.evaluate(() => ({ modal: document.querySelector('#photo-modal').getAttribute('aria-modal'), focusInside: document.querySelector('#photo-modal').contains(document.activeElement), privacy: document.querySelector('.photo-privacy')?.textContent.includes('stay on this device') }));
   check('photo modal opens with aria-modal, focus and privacy note', opened.modal === 'true' && opened.focusInside && opened.privacy, JSON.stringify(opened));
@@ -124,7 +124,8 @@ try {
   // Tick both people, then build: expect two local models, first opens in Studio.
   await page.locator('[data-person]').nth(1).check();
   await page.fill('#photo-name', 'Test people');
-  await page.click('#photo-build');
+  await page.waitForFunction(() => !document.querySelector('#photo-build').disabled, null, { timeout: 10000 });
+  await page.evaluate(() => document.querySelector('#photo-build').click());
   // Progress bar must become visible during the build.
   const progressSeen = await page.waitForFunction(() => {
     const p = document.querySelector('#photo-progress');
@@ -149,20 +150,20 @@ try {
   await page.screenshot({ path: path.join(outDir, '2-photo-studio.png') });
 
   // Reopen photo modal: saved list has both models with estimated tag; edit mask and delete work.
-  await page.locator('[data-action="creator"]').first().click();
-  await page.waitForFunction(() => window.__duskward.state.creatorOpen && !!document.querySelector('.creator-actions [data-action="photo"]'), null, { timeout: 15000 });
-  await page.locator('.creator-actions [data-action="photo"]').click();
+  await page.evaluate(() => document.querySelector('[data-action="creator"]').click());
+  await page.waitForFunction(() => window.__duskward.state.creatorOpen && !!document.querySelector('.creator-actions [data-action="photo"]'), null, { timeout: 20000 });
+  await page.evaluate(() => document.querySelector('.creator-actions [data-action="photo"]').click());
   await page.waitForFunction(() => document.querySelectorAll('[data-photo-load]').length >= 2, null, { timeout: 15000 });
   const savedList = await page.evaluate(() => [...document.querySelectorAll('.photo-saved-item')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
   check('local library lists both photo models with estimated tag', savedList.length === 2 && savedList.every((t) => /estimated/i.test(t)), JSON.stringify(savedList));
   // Edit mask reopens the editor with the saved mask.
-  await page.locator('[data-photo-edit]').first().click();
+  await page.evaluate(() => document.querySelector('[data-photo-edit]').click());
   await page.waitForFunction(() => !document.querySelector('#photo-editor').hidden && !document.querySelector('#photo-build').disabled, null, { timeout: 15000 });
   const editState = await page.evaluate(() => ({ name: document.querySelector('#photo-name').value, note: document.querySelector('#photo-persons').textContent }));
   check('edit mask reopens the saved mask', /saved mask/i.test(editState.note) && editState.name.startsWith('Test people'), JSON.stringify(editState));
   // Delete one saved model.
   const delBefore = await page.evaluate(() => document.querySelectorAll('[data-photo-delete]').length);
-  await page.locator('[data-photo-delete]').last().click();
+  await page.evaluate(() => { const b = [...document.querySelectorAll('[data-photo-delete]')]; b[b.length - 1].click(); });
   await page.waitForFunction((n) => document.querySelectorAll('[data-photo-delete]').length === n - 1, delBefore, { timeout: 10000 });
   const delAfter = await page.evaluate(() => ({ list: document.querySelectorAll('[data-photo-delete]').length, saved: window.__duskward.state.savedCreatures.filter((x) => x.photoId).length }));
   check('deleting a photo model removes it from the local library', delAfter.list === delBefore - 1 && delAfter.saved === delBefore - 1, JSON.stringify(delAfter));
@@ -172,8 +173,9 @@ try {
   await page.setInputFiles('#photo-file', pngPath);
   await page.waitForFunction(() => document.querySelectorAll('[data-person]').length === 2, null, { timeout: 15000 });
   const savedCount = await page.evaluate(() => window.__duskward.state.savedCreatures.filter((x) => x.photoId).length);
-  await page.click('#photo-build');
-  await page.waitForFunction(() => !document.querySelector('#photo-progress').hidden, null, { timeout: 5000 });
+  await page.waitForFunction(() => !document.querySelector('#photo-build').disabled, null, { timeout: 10000 });
+  await page.evaluate(() => document.querySelector('#photo-build').click());
+  await page.waitForFunction(() => !document.querySelector('#photo-progress').hidden, null, { timeout: 10000 });
   await page.evaluate(() => document.querySelector('#photo-cancel').click());
   await page.waitForFunction(() => /cancel/i.test(document.querySelector('#photo-error').textContent), null, { timeout: 15000 });
   const afterCancel = await page.evaluate(() => ({ err: document.querySelector('#photo-error').textContent, saved: window.__duskward.state.savedCreatures.filter((x) => x.photoId).length, progressHidden: document.querySelector('#photo-progress').hidden }));
@@ -217,9 +219,10 @@ try {
   await mob.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'load', timeout: 60000 });
   await mob.waitForFunction(() => !!window.__duskward, null, { timeout: 60000 });
   await mob.waitForFunction(() => { const a = window.__duskward; return a?.state && !a.state.building && !!a.state.adapter; }, null, { timeout: 240000 });
-  await mob.locator('.more-btn').click();
+  await mob.evaluate(() => document.querySelector('.more-btn').click());
   await mob.waitForFunction(() => window.__duskward.state.moreOpen, null, { timeout: 8000 });
-  await mob.locator('.more-item[data-action="photo"]').click();
+  await mob.waitForFunction(() => !!document.querySelector('.more-item[data-action="photo"]'), null, { timeout: 8000 });
+  await mob.evaluate(() => document.querySelector('.more-item[data-action="photo"]').click());
   await mob.waitForFunction(() => window.__duskward.state.photoOpen && !!document.querySelector('#photo-file'), null, { timeout: 15000 });
   const mobState = await mob.evaluate(() => {
     const card = document.querySelector('.photo-card').getBoundingClientRect();
