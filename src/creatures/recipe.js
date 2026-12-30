@@ -1172,7 +1172,8 @@ const RANDOM_LIB_BASES = [
 ];
 const RANDOM_CUSTOM_BASES = [
   'dragon', 'robot dog', 'android', 'alien', 'flying saucer', 'phoenix', 't-rex', 'triceratops', 'stegosaurus',
-  'velociraptor', 'pterodactyl', 'goblin', 'troll', 'demon', 'wraith', 'fairy',
+  'velociraptor', 'pterodactyl', 'goblin', 'troll', 'demon', 'wraith', 'fairy', 'hydra', 'basilisk', 'cockatrice',
+  'griffin', 'kitsune', 'yeti', 'kraken', 'manticore', 'pegasus', 'chimera',
 ];
 const RANDOM_COLORS = [
   'crimson', 'scarlet', 'ruby', 'ember', 'orange', 'amber', 'golden', 'yellow', 'lime', 'emerald', 'jade', 'mint',
@@ -1184,30 +1185,33 @@ const RANDOM_AURAS = ['crystal', 'icy', 'neon', 'iridescent', 'rainbow', 'pastel
 const RANDOM_FEATURES = [
   'long ears', 'short ears', 'long tail', 'bushy tail', 'short tail', 'fluffy fur', 'shaggy coat', 'thick winter fur',
   'sleek fur', 'long muzzle', 'short muzzle', 'long legs', 'short legs', 'slender build', 'stocky build', 'woolly coat', 'plush coat',
+  'white socks', 'pale eyes', 'dark mane', 'striped coat', 'spotted coat', 'long whiskers', 'spiral horns', 'broad wings',
 ];
-const RANDOM_MOODS = ['playful', 'friendly', 'fierce', 'sleepy', 'curious', 'proud', 'spooky'];
+const RANDOM_MOODS = ['playful', 'friendly', 'fierce', 'sleepy', 'curious', 'proud', 'spooky', 'brave', 'sneaky', 'grumpy', 'majestic', 'gentle'];
 const RANDOM_LEVEL_PLACES = [
   'forest path through ruined stone arches', 'woodland trail through ancient ruins', 'forest path through overgrown stone arches',
   'ruined stone archway in a forest clearing', 'forest trail through mossy ruins', 'sunken forest path through ruined arches',
+  'mossy forest path under broken arches', 'winding forest trail past old stone pillars', 'hidden woodland path through crumbling arches',
+  'quiet forest road through ancient gateways', 'overgrown forest track between ruined walls', 'misty woodland path around stone arches',
 ];
 const RANDOM_LEVEL_TIMES = [
-  ['at sunset', 'at dusk', 'in warm golden evening light'],
-  ['under a cold moon', 'on a moonlit night', 'under starry midnight skies'],
-  ['in fresh winter snow', 'in frosty snow', 'in icy winter frost'],
-  ['in autumn amber light', 'through autumn maples', 'in fall leaves'],
-  ['at dawn', 'at sunrise', 'in misty morning light'],
+  ['at sunset', 'at dusk', 'in warm golden evening light', 'in low amber evening sun'],
+  ['under a cold moon', 'on a moonlit night', 'under starry midnight skies', 'in silver moonlight'],
+  ['in fresh winter snow', 'in frosty snow', 'in icy winter frost', 'under falling snow'],
+  ['in autumn amber light', 'through autumn maples', 'in fall leaves', 'under red autumn trees'],
+  ['at dawn', 'at sunrise', 'in misty morning light', 'in pale early sunlight'],
 ];
 
 export function randomPrompt(mode = 'creature', { avoid = [], rng = Math.random } = {}) {
   const pick = (arr) => arr[Math.floor(rng() * arr.length)];
   const skip = new Set((avoid || []).filter(Boolean));
   let last = '';
-  for (let attempt = 0; attempt < 16; attempt++) {
+  for (let attempt = 0; attempt < 24; attempt++) {
     let prompt;
     if (mode === 'level') {
       prompt = `build me a ${pick(RANDOM_LEVEL_PLACES)} ${pick(pick(RANDOM_LEVEL_TIMES))}`;
     } else {
-      const useCustom = rng() < 0.2;
+      const useCustom = rng() < 0.28;
       const base = useCustom ? pick(RANDOM_CUSTOM_BASES) : pick(RANDOM_LIB_BASES);
       const words = [];
       const hasSize = rng() < 0.32;

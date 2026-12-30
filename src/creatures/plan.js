@@ -1,4 +1,5 @@
 import { fmt, clipLabel } from './Adapter.js';
+import { normalizeAssembly, partItemLabel } from './parts.js';
 
 export const withArticle = (name) => {
   const s = String(name || 'Creature').trim();
@@ -91,6 +92,32 @@ function buildLibraryPlan(adapter, rec) {
 function customRowsFor(custom, adapter) {
   const info = adapter.info, stats = adapter.stats;
   const tris = fmt(stats.triangles);
+  if (custom === 'modular') {
+    const a = normalizeAssembly(adapter.recipe.options || {});
+    const legLine = `${a.legs} × ${partItemLabel('legsType', a.legsType)}`;
+    const armLine = a.arms > 0 ? `${a.arms} × ${partItemLabel('armsType', a.armsType)}` : 'None';
+    return {
+      rows: [
+        { label: 'Measurements', value: `${(info.heightCm || 0).toFixed(0)} cm tall`, detail: `${(info.lengthCm || 0).toFixed(0)} cm long` },
+        { label: 'Body', value: partItemLabel('body', a.body), detail: `${partItemLabel('surface', a.surface)} coat · ${partItemLabel('pattern', a.pattern)} pattern` },
+        { label: 'Head', value: partItemLabel('head', a.head), detail: `Eyes: ${partItemLabel('eyes', a.eyes)} · Ears: ${partItemLabel('ears', a.ears)}` },
+        { label: 'Horns', value: partItemLabel('horns', a.horns), detail: `Size ${a.bodySize.toFixed(2)}×` },
+        { label: 'Legs', value: legLine, detail: `Arms: ${armLine}` },
+        { label: 'Wings', value: partItemLabel('wings', a.wings), detail: `Tail: ${partItemLabel('tail', a.tail)}` },
+        { label: 'Back & extras', value: partItemLabel('back', a.back), detail: 'Drag & drop assembly' },
+        { label: 'Wireframe', value: `${tris} tris`, detail: `${stats.parts} hand-assembled parts` },
+        { label: 'Motion', value: 'Idle', detail: 'Walk · Run · Jump · Fly · Attack · Roar' },
+      ],
+      stages: [
+        { id: 'skeleton', label: 'Skeleton', rep: 'skeleton', dur: 0.55, reveal: 2 },
+        { id: 'volume', label: 'Body', rep: 'volume', dur: 0.5, reveal: 3 },
+        { id: 'rigging', label: 'Rigging', rep: 'weights', dur: 0.5, reveal: 4 },
+        { id: 'wireframe', label: 'Wireframe', rep: 'wireframe', dur: 0.5, reveal: 5 },
+        { id: 'motion', label: 'Motion', rep: 'final', dur: 0.55, reveal: 9 },
+      ],
+      summary: `${adapter.recipe.name} — assembled by hand from the part library: ${partItemLabel('body', a.body).toLowerCase()} body, ${partItemLabel('head', a.head).toLowerCase()} head, ${legLine.toLowerCase()} legs and ${partItemLabel('wings', a.wings).toLowerCase()} wings. ${tris} triangles, ${stats.parts} parts, ${adapter.clips.length} clips.`,
+    };
+  }
   if (custom === 'dragon') {
     return {
       rows: [

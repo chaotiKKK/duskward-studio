@@ -732,7 +732,33 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius
 .creator-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 14px; }
 .creator-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: #99a1b4; }
 .creator-grid input, .creator-grid select { background: #0b0d13; color: #e6e8ee; border: 1px solid #272c39; border-radius: 8px; padding: 6px 8px; font-size: 12px; }
-.creator-actions { display: flex; gap: 8px; margin: 14px 0; }
+.creator-actions { display: flex; gap: 8px; margin: 14px 0 0; position: sticky; bottom: -16px; z-index: 2; background: #13161e; padding: 10px 0 8px; }
 .saved-list { display: flex; flex-direction: column; gap: 6px; }
 .saved-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: #0b0d13; border: 1px solid #272c39; border-radius: 8px; font-size: 12px; color: #e6e8ee; }
 .saved-item span { flex: 1; }
+.parts-top { margin-bottom: 10px; }
+.parts-colors { flex-direction: row !important; align-items: center; gap: 8px !important; flex-wrap: wrap; grid-column: 1 / -1; }
+.parts-colors input[type="color"] { width: 42px; height: 30px; padding: 2px; border: 1px solid #272c39; border-radius: 8px; background: #0b0d13; }
+.parts-studio { display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; }
+.parts-library { max-height: 36vh; overflow: auto; padding-right: 4px; display: flex; flex-direction: column; gap: 10px; }
+.parts-cat-title { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: #8a92a6; margin-bottom: 5px; }
+.parts-tiles { display: flex; flex-wrap: wrap; gap: 5px; }
+.part-tile { padding: 5px 9px; border-radius: 999px; border: 1px solid #272c39; background: #0b0d13; color: #cfd4e0; font-size: 11.5px; cursor: grab; user-select: none; touch-action: pan-y; }
+.part-drag-ghost { position: fixed; z-index: 90; pointer-events: none; transform: translate(10px, 10px); padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(255, 122, 47, 0.8); background: rgba(30, 22, 16, 0.96); color: #ffd0a6; font-size: 12px; font-weight: 600; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
+.part-dragging .part-tile { cursor: grabbing; }
+.part-tile:hover { border-color: #3c4354; color: #fff; background: #181b24; }
+.part-tile.active { border-color: rgba(255, 122, 47, 0.6); background: rgba(255, 122, 47, 0.15); color: #ffc59d; }
+.part-tile:active { cursor: grabbing; }
+.parts-blueprint { align-self: start; background: #0b0d13; border: 1px dashed #2f3646; border-radius: 12px; padding: 12px; }
+.parts-blueprint.drop-hot, .parts-blueprint:hover { border-color: rgba(255, 122, 47, 0.55); }
+.parts-blueprint-title { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #ffb066; margin-bottom: 9px; }
+.parts-own { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.part-drop { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 8px; border: 1px solid #232733; background: #11141c; font-size: 11px; color: #8a92a6; }
+.part-drop b { color: #e6e8ee; font-size: 12px; font-weight: 600; }
+.part-drop.drop-hot { border-color: rgba(255, 122, 47, 0.75); background: rgba(255, 122, 47, 0.12); }
+.parts-blueprint .summary { margin: 10px 0 0; font-size: 11px; line-height: 1.5; color: #8a92a6; }
+@media (max-width: 640px) {
+  .parts-studio { grid-template-columns: 1fr; }
+  .parts-library { max-height: 34vh; }
+  .parts-own { grid-template-columns: 1fr 1fr; }
+}

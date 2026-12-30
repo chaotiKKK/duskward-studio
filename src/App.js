@@ -1,6 +1,8 @@
 import { StudioWorld } from './studio/StudioWorld.js';
 import { LevelWorld, LEVEL_PRESETS, POND } from './level/LevelWorld.js';
 import { randomPrompt, HERO_PROMPT, levelFromPreset, creatorPrompt } from './creatures/recipe.js';
+import { normalizeAssembly, randomAssembly, randomName } from './creatures/parts.js';
+import { partsStudioHTML, wirePartsStudio, refreshPartsStudio } from './partsStudio.js';
 import { createAdapter, clipLabel, fmt } from './creatures/Adapter.js';
 import { idleClipId } from './creatures/clips.js';
 import { buildPlan } from './creatures/plan.js';
@@ -35,7 +37,7 @@ export class App extends RenderMixin {
       draft: '', heroDraft: '', toastTimer: 0, forgeSub: DEFAULT_LOADING_TEXT, forgeProgress: 0, forgeStep: 0,
       qualityMode: 'auto', qualityTier: 'high', qualityFps: 60, qualityTick: 0,
       update: { status: 'idle', version: '', percent: 0, url: '' },
-      creatorOpen: false, savedCreatures: [],
+      creatorOpen: false, savedCreatures: [], creatorMode: 'parts', partsCfg: null,
       hallOpen: false, hallCreatures: [], hallLoading: false, editingRemoteId: null,
       recording: null, exportingGLB: false,
     };
@@ -725,6 +727,14 @@ export class App extends RenderMixin {
     const s = this.state;
     if (s.building || s.playLoading) return;
     const isLevel = s.tab === 'levels';
+    if (!isLevel && Math.random() < 0.5) {
+      const rng = Math.random;
+      const cfg = randomAssembly(rng);
+      cfg.name = randomName(rng);
+      this.state.partsCfg = cfg;
+      this.buildModularCreature(cfg);
+      return;
+    }
     const cur = isLevel ? (s.levelRecipe?.prompt || '') : (s.recipe?.prompt || '');
     const pick = randomPrompt(isLevel ? 'level' : 'creature', { avoid: [cur, ...this.getRecent()] });
     if (pick) this.submitPrompt(pick);
@@ -797,12 +807,19 @@ export class App extends RenderMixin {
     const body = this.$('#creator-body');
     if (!body) return;
     const saved = this.state.savedCreatures || [];
+    const mode = this.state.creatorMode === 'prompt' ? 'prompt' : 'parts';
+    if (!this.state.partsCfg) this.state.partsCfg = normalizeAssembly({});
+    if (mode === 'parts') {
+      body.innerHTML = partsStudioHTML({ cfg: normalizeAssembly(this.state.partsCfg), saved, esc });
+      wirePartsStudio(this);
+      return;
+    }
     body.innerHTML = `
       <div class="creator-grid">
         <label>Mode
           <select id="cr-mode">
-            <option value="prompt">Prompt (species)</option>
-            <option value="parts">Parts (modular)</option>
+            <option value="prompt" selected>Prompt (species)</option>
+            <option value="parts">Parts — assemble (drag &amp; drop)</option>
           </select>
         </label>
         <label>Name <input id="cr-name" type="text" value="My creature" maxlength="40"></label>
@@ -928,6 +945,8 @@ export class App extends RenderMixin {
     if (size && sizeVal) size.addEventListener('input', () => { sizeVal.textContent = Number(size.value).toFixed(1); this.maybeLiveForge(); });
     const live = this.$('#cr-live');
     if (live) live.addEventListener('change', () => this.maybeLiveForge());
+    const modeSel = this.$('#cr-mode');
+    if (modeSel) modeSel.addEventListener('change', () => this.setCreatorMode(modeSel.value));
     for (const id of ['cr-name','cr-base','cr-coat','cr-color','cr-horns','cr-wings','cr-hooves','cr-chem','cr-behavior','cr-style','cr-mode','cr-arms','cr-tail']) {
       const el = this.$('#' + id);
       if (el) el.addEventListener('change', () => this.maybeLiveForge());
@@ -942,25 +961,27 @@ export class App extends RenderMixin {
     this._liveForgeTimer = setTimeout(() => { this.forgeCreator(); }, 250);
   }
 
+  setCreatorMode(mode) {
+    this.state.creatorMode = mode === 'prompt' ? 'prompt' : 'parts';
+    this.renderCreator();
+  }
+
+  applyPartChoice(slot, value) {
+    const cfg = normalizeAssembly(this.state.partsCfg || {});
+    if (slot === 'legs' || slot === 'arms') cfg[slot] = Number(value) || 0;
+    else cfg[slot] = value;
+    this.state.partsCfg = normalizeAssembly(cfg);
+    this._dragPart = null;
+    refreshPartsStudio(this);
+  }
+
   surpriseCreator() {
-    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-    const set = (id, v) => { const el = this.$('#' + id); if (el) el.value = v; };
-    set('cr-name', pick(['Gizmo', 'Bloop', 'Zorblax', 'Pip', 'Noodle', 'Grimble', 'Wobble', 'Snork', 'Fuzz', 'Clunk']));
-    set('cr-base', pick(['fox', 'dragon', 'spider', 'frog', 'robot', 'alien', 'butterfly', 'snake', 'shark', 'eagle']));
-    set('cr-legs', pick(['2', '4', '6', '8', '10', '12']));
-    set('cr-coat', pick(['fur', 'hair', 'scales', 'feathers', 'none']));
-    set('cr-color', pick(['red', 'blue', 'green', 'purple', 'orange', 'pink', 'grey', 'gold', 'black', 'white']));
-    set('cr-horns', pick(['none', 'small', 'large']));
-    set('cr-wings', pick(['none', 'bat', 'bird', 'insect']));
-    const hooves = this.$('#cr-hooves'); if (hooves) hooves.checked = Math.random() < 0.3;
-    set('cr-chem', pick(['carbon', 'sulfur', 'silicon', 'ammonia', 'phosphorus']));
-    set('cr-behavior', pick(['passive', 'friendly', 'curious', 'aggressive']));
-    set('cr-style', pick(['goofy', 'mutant', 'tiny', 'giant', 'undead', 'normal']));
-    const size = this.$('#cr-size'); if (size) size.value = (0.5 + Math.random() * 1.5).toFixed(1);
-    const legsVal = this.$('#cr-legs-val'); if (legsVal) legsVal.textContent = this.$('#cr-legs').value;
-    const sizeVal = this.$('#cr-size-val'); if (sizeVal) sizeVal.textContent = Number(this.$('#cr-size').value).toFixed(1);
-    this.maybeLiveForge();
-    const live = this.$('#cr-live'); if (live && !live.checked) { live.checked = true; }
+    // Every press forges a fresh modular creature with many random parts.
+    const rng = Math.random;
+    const cfg = randomAssembly(rng);
+    cfg.name = randomName(rng);
+    this.state.partsCfg = cfg;
+    this.state.creatorMode = 'parts';
     this.forgeCreator();
   }
 
@@ -1001,12 +1022,11 @@ export class App extends RenderMixin {
   }
 
   forgeCreator() {
-    const mode = this.$('#cr-mode') ? this.$('#cr-mode').value : 'prompt';
-    if (mode === 'parts') {
-      const cfg = this.readPartsConfig();
+    if (this.state.creatorMode !== 'prompt') {
+      const cfg = normalizeAssembly(this.state.partsCfg || {});
+      this.state.partsCfg = cfg;
       this.closeCreator();
-      const rec = { source: 'custom', custom: 'modular', name: cfg.name, prompt: 'modular creature', options: cfg };
-      this.buildCreature(rec);
+      this.buildModularCreature(cfg);
       return;
     }
     const cfg = this.readCreatorConfig();
@@ -1016,6 +1036,18 @@ export class App extends RenderMixin {
   }
 
   saveCreator() {
+    if (this.state.creatorMode !== 'prompt') {
+      const assembly = normalizeAssembly(this.state.partsCfg || {});
+      const cfg = { name: assembly.name || 'My creature', assembly, prompt: `modular ${assembly.name || 'creature'}` };
+      const list = this.state.savedCreatures || [];
+      list.unshift(cfg);
+      this.state.savedCreatures = list.slice(0, 20);
+      this.persistSavedCreatures();
+      if (isOnlineEnabled()) syncLocalCreatures([cfg]).then(() => this.persistSavedCreatures()).catch(() => {});
+      this.renderCreator();
+      this.showToast('Creature assembly saved.', 2400);
+      return;
+    }
     const cfg = this.readCreatorConfig();
     cfg.prompt = creatorPrompt(cfg);
     const list = this.state.savedCreatures || [];
@@ -1031,8 +1063,20 @@ export class App extends RenderMixin {
     const list = this.state.savedCreatures || [];
     const cfg = list[idx];
     if (!cfg) return;
+    if (cfg.assembly) {
+      this.state.partsCfg = normalizeAssembly(cfg.assembly);
+      this.closeCreator();
+      this.buildModularCreature(this.state.partsCfg);
+      return;
+    }
     this.closeCreator();
     this.submitPrompt(cfg.prompt || creatorPrompt(cfg));
+  }
+
+  buildModularCreature(cfg) {
+    const a = normalizeAssembly(cfg || {});
+    const rec = { source: 'custom', custom: 'modular', name: a.name || 'My creature', prompt: `modular ${a.name || 'creature'}`, options: a };
+    this.buildCreature(rec);
   }
 
   deleteSavedCreature(idx) {
