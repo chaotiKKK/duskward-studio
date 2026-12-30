@@ -23,8 +23,32 @@ export class ModularCreature extends CustomCreature {
     this._maxHealth = 100;
     this._hitTimer = 0;
     this.takeHit = (amount = 10) => {
+      if (this._dead) return;
       this._health = Math.max(0, this._health - amount);
       this._hitTimer = 0.4;
+    };
+    // Ragdoll on death: the body tips over on its side. revive() stands it back up.
+    this._dead = false;
+    this._deadT = 0;
+    this._deathSide = 1;
+    this.die = () => {
+      if (this._dead) return;
+      this._dead = true;
+      this._deadT = 0;
+      this._health = 0;
+      this._hitTimer = 0;
+      this._deathSide = Math.random() < 0.5 ? -1 : 1;
+    };
+    this.revive = () => {
+      this._dead = false;
+      this._deadT = 0;
+      this._health = this._maxHealth;
+      this._hitTimer = 0;
+      this.currentClip = 'idle';
+      this.clipTime = 0;
+      this.model.rotation.set(0, 0, 0);
+      this.model.position.set(0, 0, 0);
+      if (this.parts && this.parts.body) this.parts.body.scale.setScalar(1);
     };
     this._tailAngle = 0;
     this._tailVel = 0;
@@ -35,6 +59,18 @@ export class ModularCreature extends CustomCreature {
   update(dt) {
     super.update(dt);
     const clip = this.currentClip || 'idle';
+    // Dead: tip over like a ragdoll and stop all limb animation.
+    if (this._dead) {
+      this._deadT += dt;
+      const k = Math.min(1, this._deadT / 0.5);
+      const e = 1 - (1 - k) * (1 - k);
+      this.model.rotation.z = e * 1.45 * this._deathSide;
+      this.model.position.y = -e * 0.12;
+      for (const l of this.parts.legs || []) l.rotation.x = -e * 0.5;
+      for (const a of this.parts.arms || []) a.rotation.x = -e * 0.8;
+      if (this.parts.head) this.parts.head.rotation.x = e * 0.35;
+      return;
+    }
     this._idleT += dt;
     const t = this._idleT;
     const body = this.parts.body;

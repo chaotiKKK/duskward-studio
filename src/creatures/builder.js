@@ -97,12 +97,15 @@ export function buildCreature(cfg = {}) {
   creature.parts = parts;
   creature._hasWings = parts.wings.length > 0;
   creature._bodySize = bodySize;
+  // Balanced stats: more legs add speed, wings add jump, horns/arms/tail add attack.
   creature._stats = {
-    speed: 0.8 + Math.min(12, legs) * 0.06,
-    jump: (parts.wings.length > 0 ? 1.3 : 1.0) + (legs >= 6 ? 0.1 : 0),
-    attack: (horns !== 'none' ? 1.4 : 1.0) + (arms > 0 ? 0.2 : 0),
+    speed: 0.8 + Math.min(12, legs) * 0.05 + (parts.wings.length > 0 ? 0.1 : 0),
+    jump: 1 + (parts.wings.length > 0 ? 0.25 : 0) + (legs >= 6 ? 0.1 : 0),
+    attack: 1 + (horns === 'large' ? 0.5 : horns !== 'none' ? 0.2 : 0) + (arms > 0 ? 0.15 : 0) + (tail === 'long' ? 0.1 : 0),
   };
-  creature._stats.speed = Math.min(2.2, creature._stats.speed);
+  creature._stats.speed = Math.min(1.6, creature._stats.speed);
+  creature._maxHealth = Math.round(84 + bodySize * 36);
+  creature._health = creature._maxHealth;
   // Wire stats into clip speeds so legs affect walk/run speed.
   if (Array.isArray(creature.clips)) {
     for (const c of creature.clips) {

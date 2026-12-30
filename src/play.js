@@ -66,14 +66,21 @@ export class PlayMixin {
     if (!s.playAdapter) return;
     s.playActionName = '';
     this.levelWorld.setPlayCreature(s.playAdapter);
-    this.showToast('Back to the trailhead.');
+    this.showToast('Run restarted — back to the trailhead.');
   }
 
 
   toggleMute() {
     const muted = toggleMuted();
+    try { localStorage.setItem('duskward-muted', muted ? '1' : '0'); } catch (_) { /* ignore */ }
     const btn = this.$('[data-action="toggle-mute"]');
     if (btn) btn.textContent = muted ? 'Muted' : 'Sound';
+  }
+
+
+  handlePlayEvent(type, data = {}) {
+    if (type === 'death') this.showToast('You fell. The run is over — press <b>R</b> or <b>Restart run</b> to try again.', 4200);
+    else if (type === 'enemy-down') this.showToast(`<b>${esc(data.name || 'Enemy')}</b> defeated!`, 1800);
   }
 
   doPlayAction() {

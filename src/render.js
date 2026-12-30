@@ -6,6 +6,7 @@ import { QUALITY_LEVELS } from './quality.js';
 import { getDailyChallenge, getDailyResult, getBest, formatDailyDate } from './challenge.js';
 import { pickPlayAction } from './creatures/moods.js';
 import { idleClipId } from './creatures/clips.js';
+import { isMuted } from './sound.js';
 const { esc, ico, TOOL_DEFS, LEVEL_ROW_DEFS, DEFAULT_LOADING_TEXT } = C;
 
 export class RenderMixin {
@@ -470,6 +471,7 @@ export class RenderMixin {
       <div class="info-card">
         <h4>Rune shard hunt</h4>
         <p>${(this.levelWorld.shardTotal || 8)} glowing rune shards wait along the trail${swimmer ? ' — your swimmer finds them around the pond' : ''}. Touch each one to collect it. The timer runs from the trailhead; <b>R</b> restarts the run.</p>
+        <p>Watch for red spikes, dark pits and hostile creatures. Each hazard costs health. Your attack clip strikes enemies in reach, with damage set by the attack stat. If health reaches zero, the run ends — press <b>R</b> or use the panel to restart.</p>
       </div>
       <div class="meta-box">
         <div class="meta-title">Playable rig</div>
@@ -579,7 +581,8 @@ export class RenderMixin {
             <span>Shards <b id="play-shards">0/${this.levelWorld.shardTotal || 0}</b></span>
             <span>Time <b id="play-timer">0.0 s</b></span>
             <span>Best <b id="play-best">${best ? `${best.time.toFixed(1)} s` : '—'}</b></span>
-            <span id="play-health-wrap" style="display:none">HP <b id="play-health">100</b></span>
+            <span id="play-health-wrap">HP <b id="play-health">${Math.max(0, Math.round(this.levelWorld.health))}/${Math.round(this.levelWorld.maxHealth)}</b></span>
+            <span>Foes <b id="play-foes">${this.levelWorld.enemies.filter((e) => !e.dead).length}</b></span>
           </div>
         </div>
         <button class="play-exit" type="button" data-action="exit-play">${ico('close')} Exit play <span class="key" style="height:18px;min-width:20px;font-size:9px">Esc</span></button>
@@ -590,7 +593,7 @@ export class RenderMixin {
         <span class="ctrl-hint"><span class="key">Shift</span> Sprint</span>
         <button class="play-action-btn rec-btn ${recActive ? 'recording' : ''}" type="button" data-action="record-play" ${recActive ? 'disabled' : ''} title="Record a short play clip">${ico('camera')} ${recActive ? 'Recording…' : 'Record'}</button>
         <button class="play-action-btn" type="button" data-action="play-action" title="Space">${ico('bolt')} ${esc(info.label)}</button>
-        <button class="play-action-btn" type="button" data-action="toggle-mute" title="Mute creature sounds">${ico('volume')} Sound</button>
+        <button class="play-action-btn" type="button" data-action="toggle-mute" title="Mute creature sounds">${ico('volume')} ${isMuted() ? 'Muted' : 'Sound'}</button>
         <span class="play-now">Now <b id="play-now-clip">Idle</b></span>
       </div>
       <div class="touch-pad" aria-label="Touch controls">
@@ -606,6 +609,14 @@ export class RenderMixin {
           <button class="touch-btn touch-sprint" type="button" data-touch-sprint aria-label="Sprint">Sprint</button>
           <button class="touch-btn touch-action" type="button" data-touch-action aria-label="Action">${ico('bolt')}</button>
           <button class="touch-btn touch-restart" type="button" data-touch-restart aria-label="Restart">↻</button>
+        </div>
+      </div>
+      <div class="play-death" id="play-death" style="display:none">
+        <div class="play-death-card">
+          <span class="overline">Run over</span>
+          <h3>You fell on the trail</h3>
+          <p id="play-death-sum">The run ended. Restart at the trailhead.</p>
+          <button class="play-action-btn" type="button" data-action="restart-play">Restart run</button>
         </div>
       </div>`;
   }
@@ -625,7 +636,8 @@ export class RenderMixin {
     if (el && el.textContent !== label) el.textContent = label;
     const shEl = this.$('#play-shards');
     if (shEl) {
-      const txt = `${lw.shardsCollected}/${lw.shardTotal}` + (lw.runDone ? ' ✓' : '');
+      const mark = lw.runFailed ? ' ✗' : lw.runDone ? ' ✓' : '';
+      const txt = `${lw.shardsCollected}/${lw.shardTotal}` + mark;
       if (shEl.textContent !== txt) shEl.textContent = txt;
     }
     const tmEl = this.$('#play-timer');
@@ -635,14 +647,27 @@ export class RenderMixin {
     }
     const hpWrap = this.$('#play-health-wrap');
     const hpEl = this.$('#play-health');
-    if (a && a.kind === 'custom' && a.creature && typeof a.creature._health === 'number') {
-      if (hpWrap) hpWrap.style.display = '';
-      if (hpEl) {
-        const txt = `${Math.round(a.creature._health)}`;
-        if (hpEl.textContent !== txt) hpEl.textContent = txt;
+    if (hpWrap) hpWrap.style.display = '';
+    if (hpEl) {
+      const txt = `${Math.max(0, Math.round(lw.health))}/${Math.round(lw.maxHealth)}`;
+      if (hpEl.textContent !== txt) hpEl.textContent = txt;
+    }
+    const foesEl = this.$('#play-foes');
+    if (foesEl) {
+      const txt = String(lw.enemies.filter((e) => !e.dead).length);
+      if (foesEl.textContent !== txt) foesEl.textContent = txt;
+    }
+    const death = this.$('#play-death');
+    if (death) {
+      const show = !!lw.dead;
+      death.style.display = show ? 'flex' : 'none';
+      if (show) {
+        const sum = this.$('#play-death-sum');
+        if (sum) {
+          const txt = `Run ended at ${lw.runTime.toFixed(1)} s with ${lw.shardsCollected}/${lw.shardTotal} shards.`;
+          if (sum.textContent !== txt) sum.textContent = txt;
+        }
       }
-    } else if (hpWrap) {
-      hpWrap.style.display = 'none';
     }
   }
 

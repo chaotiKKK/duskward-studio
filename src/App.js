@@ -51,6 +51,13 @@ export class App extends RenderMixin {
     this.world = new StudioWorld(this.$('#gl'), this.$('#stage'));
     this.levelWorld = new LevelWorld(this.world.renderer);
     this.levelWorld.onShardEvent = (type, n, total, time) => this.handleShardEvent(type, n, total, time);
+    this.levelWorld.onPlayerEvent = (type, data) => this.handlePlayEvent(type, data);
+    // Persisted settings: sound mute and effect look.
+    try { setMuted(localStorage.getItem('duskward-muted') === '1'); } catch (_) { /* ignore */ }
+    try {
+      const savedFx = JSON.parse(localStorage.getItem('duskward-fx') || 'null');
+      if (savedFx && typeof savedFx === 'object') this.state.fx = { ...this.state.fx, ...savedFx };
+    } catch (_) { /* ignore */ }
     this.world.setFxConfig(this.state.fx);
     this.bindEvents();
     setupUpdater(this);
@@ -281,6 +288,7 @@ export class App extends RenderMixin {
         const val = Number(t.value);
         this.state.fx[key] = val;
         this.world.setFxConfig(this.state.fx);
+        this.saveFx();
         const out = this.$('#fx-out-' + key);
         if (out) out.textContent = key === 'bloom' ? `${Math.round(val * 100)}%` : `${(val * 1000).toFixed(0)}`;
       }
@@ -578,6 +586,7 @@ export class App extends RenderMixin {
     const s = this.state;
     s.fx[key] = !s.fx[key];
     this.world.setFxConfig(s.fx);
+    this.saveFx();
     this.renderLeft();
   }
 
@@ -586,7 +595,12 @@ export class App extends RenderMixin {
     if (!p) return;
     this.state.fx = { ...this.state.fx, ...p };
     this.world.setFxConfig(this.state.fx);
+    this.saveFx();
     this.renderLeft();
+  }
+
+  saveFx() {
+    try { localStorage.setItem('duskward-fx', JSON.stringify(this.state.fx)); } catch (_) { /* ignore */ }
   }
 
   // ------------------------------------------------------------------ capture / share / recent
@@ -792,7 +806,7 @@ export class App extends RenderMixin {
           </select>
         </label>
         <label>Name <input id="cr-name" type="text" value="My creature" maxlength="40"></label>
-        <label>Base animal
+        <label>Base animal
           <select id="cr-base">
             <option value="fox">Fox</option>
             <option value="wolf">Wolf</option>
@@ -830,7 +844,7 @@ export class App extends RenderMixin {
         </label>
         <label>Size <span id="cr-size-val">1.0</span>
           <input id="cr-size" type="range" min="0.5" max="2.0" step="0.1" value="1.0">
-        </label>
+        </label>
         <label>Coat
           <select id="cr-coat">
             <option value="fur">Fur</option>
@@ -871,7 +885,7 @@ export class App extends RenderMixin {
             <option value="long">Long</option>
           </select>
         </label>
-        <label>Hooves <input id="cr-hooves" type="checkbox"></label>
+        <label>Hooves <input id="cr-hooves" type="checkbox"></label>
         <label>Chemistry
           <select id="cr-chem">
             <option value="carbon">Carbon-hydrogen</option>
@@ -895,7 +909,7 @@ export class App extends RenderMixin {
         <button class="cta-btn secondary" type="button" data-action="creator-save">Save recipe</button>
         <button class="cta-btn secondary" type="button" data-action="creator-surprise">Surprise me</button>
         <label class="creator-live"><input id="cr-live" type="checkbox"> Live preview</label>
-      </div>
+      </div>
       <div class="section-title"><span>Saved creatures</span><small>${saved.length}</small></div>
       <div class="saved-list">
         ${saved.length ? saved.map((c, i) => `<div class="saved-item"><span>${esc(c.name)}</span><button class="chip" type="button" data-action="creator-load" data-idx="${i}">Load</button><button class="chip" type="button" data-action="creator-delete" data-idx="${i}">Delete</button></div>`).join('') : '<p class="summary">No saved creatures yet.</p>'}
