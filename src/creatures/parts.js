@@ -1,5 +1,6 @@
 import { faces, torsos, sculpt } from './forms.js';
 import * as THREE from 'three';
+import { coatTexture } from './coat.js';
 
 // ------------------------------------------------------------------ materials & patterns
 export const SURFACES = {
@@ -12,53 +13,7 @@ export const SURFACES = {
   smooth: { roughness: 0.5, metalness: 0.05, colorMul: 1.0, bump: 0 },
 };
 
-export const PATTERNS = ['none', 'stripes', 'spots', 'belly', 'gradient'];
-
-export function patternTexture(pattern, accent = '#202020') {
-  if (!pattern || pattern === 'none' || typeof document === 'undefined') return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = 128; canvas.height = 128;
-  const g = canvas.getContext && canvas.getContext('2d');
-  if (!g) return null;
-  g.fillStyle = '#ffffff';
-  g.fillRect(0, 0, 128, 128);
-  let col = '#202020';
-  try { col = '#' + new THREE.Color(accent).getHexString(); } catch (_) { /* keep default */ }
-  g.fillStyle = col;
-  if (pattern === 'stripes') {
-    g.globalAlpha = 0.55;
-    for (let x = 0; x < 128; x += 32) {
-      g.beginPath();
-      g.moveTo(x, 0); g.lineTo(x + 14, 0); g.lineTo(x + 32, 128); g.lineTo(x + 18, 128);
-      g.closePath(); g.fill();
-    }
-  } else if (pattern === 'spots') {
-    g.globalAlpha = 0.55;
-    const pts = [[18, 24], [64, 14], [100, 36], [36, 64], [84, 74], [16, 100], [60, 104], [108, 98], [112, 60], [44, 40]];
-    for (const [x, y] of pts) {
-      g.beginPath();
-      g.arc(x, y, 7 + ((x * y) % 9), 0, Math.PI * 2);
-      g.fill();
-    }
-  } else if (pattern === 'belly') {
-    const gr = g.createLinearGradient(0, 0, 0, 128);
-    gr.addColorStop(0, 'rgba(0,0,0,0.42)');
-    gr.addColorStop(0.35, 'rgba(0,0,0,0)');
-    gr.addColorStop(0.65, 'rgba(0,0,0,0)');
-    gr.addColorStop(1, 'rgba(0,0,0,0.42)');
-    g.globalAlpha = 1; g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-  } else if (pattern === 'gradient') {
-    const gr = g.createLinearGradient(0, 0, 0, 128);
-    gr.addColorStop(0, 'rgba(0,0,0,0.5)');
-    gr.addColorStop(1, 'rgba(255,255,255,0.18)');
-    g.globalAlpha = 1; g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-  }
-  g.globalAlpha = 1;
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  return tex;
-}
+export const PATTERNS = ['none', 'stripes', 'spots', 'belly', 'gradient', 'rosettes', 'patches', 'socks'];
 
 export function surfaceMat(color, surface = 'fur', opts = {}) {
   const key = surface === 'none' ? 'smooth' : surface;
@@ -66,48 +21,69 @@ export function surfaceMat(color, surface = 'fur', opts = {}) {
   let c;
   try { c = new THREE.Color(color); } catch (_) { c = new THREE.Color('#8a6a4a'); }
   c.multiplyScalar(s.colorMul);
-  const mat = new THREE.MeshStandardMaterial({ color: c, roughness: s.roughness, metalness: s.metalness });
-  const pattern = opts && opts.pattern;
-  if (pattern && pattern !== 'none') {
-    const tex = patternTexture(pattern, (opts && opts.accent) || '#202020');
-    if (tex) { mat.map = tex; mat.needsUpdate = true; }
+  const coat = coatTexture({
+    surface: key,
+    color: '#' + c.getHexString(),
+    accent: (opts && opts.accent) || '#202020',
+    pattern: (opts && opts.pattern) || 'none',
+    bump: s.bump > 0,
+  });
+  const mat = new THREE.MeshStandardMaterial({
+    color: coat ? 0xffffff : c,
+    roughness: s.roughness,
+    metalness: s.metalness,
+  });
+  if (coat) {
+    mat.map = coat.map;
+    if (coat.bump) {
+      mat.bumpMap = coat.bump;
+      mat.bumpScale = s.bump;
+    }
+    mat.needsUpdate = true;
   }
   return mat;
 }
 
 // ------------------------------------------------------------------ geometry primitives
-export function bodyGeo(size = 1, shape = 'round') {
-  if (Object.hasOwn(torsos,shape)) return sculpt(size,shape,false);
-  const r = size * 0.5;
-  switch (shape) {
-    case 'long': {
-      const g = new THREE.SphereGeometry(r, 40, 28);
-      g.scale(0.95, 0.68, 1.65);
-      return g;
-    }
-    case 'stocky': {
-      const g = new THREE.SphereGeometry(r * 1.05, 40, 28);
-      g.scale(1.32, 0.96, 1.12);
-      return g;
-    }
-    case 'blob': {
-      const g = new THREE.SphereGeometry(r * 1.1, 40, 28);
-      g.scale(1.2, 0.9, 1.18);
-      return g;
-    }
-    case 'boxy':
-      return new THREE.BoxGeometry(size * 0.95, size * 0.72, size * 1.05, 4, 3, 4);
-    case 'tubed': {
-      const g = new THREE.CapsuleGeometry(r * 0.7, size * 0.55, 8, 24);
-      g.rotateX(Math.PI / 2);
-      return g;
-    }
-    default: {
-      const g = new THREE.SphereGeometry(r, 40, 28);
-      g.scale(1.15, 0.82, 1.05);
-      return g;
+export function bodyGeo(size = 1, shape = 'round', length = 1) {
+  let g;
+  if (Object.hasOwn(torsos, shape)) {
+    g = sculpt(size, shape, false);
+  } else {
+    const r = size * 0.5;
+    switch (shape) {
+      case 'long': {
+        g = new THREE.SphereGeometry(r, 40, 28);
+        g.scale(0.95, 0.68, 1.65);
+        break;
+      }
+      case 'stocky': {
+        g = new THREE.SphereGeometry(r * 1.05, 40, 28);
+        g.scale(1.32, 0.96, 1.12);
+        break;
+      }
+      case 'blob': {
+        g = new THREE.SphereGeometry(r * 1.1, 40, 28);
+        g.scale(1.2, 0.9, 1.18);
+        break;
+      }
+      case 'boxy':
+        g = new THREE.BoxGeometry(size * 0.95, size * 0.72, size * 1.05, 4, 3, 4);
+        break;
+      case 'tubed': {
+        g = new THREE.CapsuleGeometry(r * 0.7, size * 0.55, 8, 24);
+        g.rotateX(Math.PI / 2);
+        break;
+      }
+      default: {
+        g = new THREE.SphereGeometry(r, 40, 28);
+        g.scale(1.15, 0.82, 1.05);
+      }
     }
   }
+  const k = Number(length);
+  if (Number.isFinite(k) && Math.abs(k - 1) > 1e-6) g.scale(1, 1, k);
+  return g;
 }
 
 export function headGeo(size = 0.45, shape = 'round') {
@@ -175,11 +151,13 @@ function organicLimb(length, thickness, profile, lateral = () => 0) {
 const bulge = (t, center, span) => Math.exp(-(((t - center) / span) ** 2));
 
 export function legGeo(length = 1, thickness = .12, kind = 'paw', side = 1, front = false) {
-  const insect = kind === 'insect';
+  const crab = kind === 'crab';
+  const insect = kind === 'insect' || crab;
   const compact = kind === 'stubby';
-  const splay = insect ? 1.12 : kind === 'fin' ? .52 : .12;
+  const splay = insect ? (crab ? 1.25 : 1.12) : kind === 'fin' ? .52 : .12;
   return organicLimb(length, thickness, t => {
     if (kind === 'fin') return [.85 - .55*t, .8 + 1.55*bulge(t,.71,.32), .6*t];
+    if (kind === 'column') return [1.04 - .06*t, 1.06 - .08*t, .08*t];
     if (insect) return [.72 + .4*bulge(t,.36,.065) - .43*t, .76 - .46*t, -.68*Math.sin(Math.PI*t)];
     const thigh = bulge(t,.18,.23), calf = bulge(t,.58,.13), ankle = bulge(t,.84,.09);
     const r = .69 + .65*thigh + .22*calf - .16*ankle;
@@ -205,18 +183,23 @@ export function wingGeo(span = 1.2, kind = 'bat') {
     shape.moveTo(0, 0);
     shape.quadraticCurveTo(span * 0.3, span * 0.42, span * 1.0, span * 0.16);
     shape.quadraticCurveTo(span * 0.55, -span * 0.06, 0, 0);
-  } else if (kind === 'insect' || kind === 'fairy') {
-    const w = kind === 'fairy' ? span * 0.52 : span * 0.46;
-    const h = kind === 'fairy' ? span * 0.36 : span * 0.26;
+  } else if (kind === 'insect' || kind === 'fairy' || kind === 'moth') {
+    const w = kind === 'fairy' ? span * 0.52 : kind === 'moth' ? span * 0.62 : span * 0.46;
+    const h = kind === 'fairy' ? span * 0.36 : kind === 'moth' ? span * 0.46 : span * 0.26;
     shape.absellipse(w * 0.9, 0, w, h, 0, Math.PI * 2, false, 0);
   } else {
     shape.moveTo(0, 0);
     shape.quadraticCurveTo(span * 0.35, span * 0.24, span * 0.85, span * 0.06);
     shape.quadraticCurveTo(span * 0.7, -span * 0.02, span * 0.55, -span * 0.1);
-    shape.quadraticCurveTo(span * 0.45, 0, span * 0.35, -span * 0.12);
+    if (kind === 'dragon') {
+      shape.quadraticCurveTo(span * 0.48, -span * 0.02, span * 0.4, -span * 0.17);
+      shape.quadraticCurveTo(span * 0.3, -span * 0.04, span * 0.22, -span * 0.19);
+    } else {
+      shape.quadraticCurveTo(span * 0.45, 0, span * 0.35, -span * 0.12);
+    }
     shape.quadraticCurveTo(span * 0.2, -span * 0.02, 0, 0);
   }
-  const depth = kind === 'insect' || kind === 'fairy' ? 0.02 : 0.05;
+  const depth = kind === 'insect' || kind === 'fairy' || kind === 'moth' ? 0.02 : 0.05;
   const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2 });
   g.rotateY(Math.PI / 2);
   return g;
@@ -292,6 +275,7 @@ export const PART_SLOTS = [
       { value: 'none', label: 'None' }, { value: 'pointed', label: 'Pointed' }, { value: 'long', label: 'Long' },
       { value: 'round', label: 'Round' }, { value: 'tufted', label: 'Tufted' }, { value: 'bat', label: 'Bat' },
       { value: 'fin', label: 'Fin' },
+      { value: 'droopy', label: 'Droopy' }, { value: 'fan', label: 'Fan' }, { value: 'spiky', label: 'Spiky' },
     ],
   },
   {
@@ -299,6 +283,14 @@ export const PART_SLOTS = [
       { value: 'none', label: 'None' }, { value: 'small', label: 'Small' }, { value: 'large', label: 'Large' },
       { value: 'curved', label: 'Curved' }, { value: 'antlers', label: 'Antlers' }, { value: 'spikes', label: 'Spikes' },
       { value: 'crown', label: 'Crown' }, { value: 'unicorn', label: 'Unicorn' },
+      { value: 'ram', label: 'Ram curls' }, { value: 'rhino', label: 'Nose horn' },
+      { value: 'swept', label: 'Swept back' }, { value: 'forked', label: 'Forked' },
+    ],
+  },
+  {
+    id: 'extras', label: 'Extras', items: [
+      { value: 'none', label: 'None' }, { value: 'tusks', label: 'Tusks' }, { value: 'whiskers', label: 'Whiskers' },
+      { value: 'cheeks', label: 'Cheek fluff' }, { value: 'beard', label: 'Chin beard' }, { value: 'antennae', label: 'Antennae' },
     ],
   },
   {
@@ -308,6 +300,8 @@ export const PART_SLOTS = [
       { value: 'fin', label: 'Flipper' },
       { value: 'root', label: 'Roots' }, { value: 'talon', label: 'Talons' },
       { value: 'piston', label: 'Pistons' }, { value: 'webbed', label: 'Webbed' },
+      { value: 'avian', label: 'Avian' }, { value: 'crab', label: 'Crab' },
+      { value: 'column', label: 'Column' }, { value: 'jointed', label: 'Jointed' },
     ],
   },
   {
@@ -322,6 +316,7 @@ export const PART_SLOTS = [
       { value: 'tentacle', label: 'Tentacles' },
       { value: 'pincer', label: 'Pincers' }, { value: 'vine', label: 'Vines' },
       { value: 'blade', label: 'Blades' }, { value: 'paddle', label: 'Paddles' },
+      { value: 'scythe', label: 'Scythes' }, { value: 'club', label: 'Clubs' }, { value: 'wing', label: 'Wing arms' },
     ],
   },
   {
@@ -333,6 +328,7 @@ export const PART_SLOTS = [
     id: 'wings', label: 'Wings', items: [
       { value: 'none', label: 'None' }, { value: 'bat', label: 'Bat' }, { value: 'bird', label: 'Bird' },
       { value: 'insect', label: 'Insect' }, { value: 'fairy', label: 'Fairy' },
+      { value: 'dragon', label: 'Dragon' }, { value: 'moth', label: 'Moth' },
     ],
   },
   {
@@ -340,6 +336,8 @@ export const PART_SLOTS = [
       { value: 'none', label: 'None' }, { value: 'short', label: 'Short' }, { value: 'long', label: 'Long' },
       { value: 'bushy', label: 'Bushy' }, { value: 'club', label: 'Club' }, { value: 'spiked', label: 'Spiked' },
       { value: 'fin', label: 'Fin' }, { value: 'tentacle', label: 'Tentacle' },
+      { value: 'whip', label: 'Whip' }, { value: 'paddle', label: 'Paddle' }, { value: 'plume', label: 'Plume' },
+      { value: 'scorpion', label: 'Scorpion' }, { value: 'multi', label: 'Three tails' },
     ],
   },
   {
@@ -347,6 +345,7 @@ export const PART_SLOTS = [
       { value: 'none', label: 'None' }, { value: 'spikes', label: 'Spikes' }, { value: 'shell', label: 'Shell' },
       { value: 'mane', label: 'Mane' }, { value: 'frill', label: 'Frill' }, { value: 'plates', label: 'Plates' },
       { value: 'fins', label: 'Dorsal fin' },
+      { value: 'sail', label: 'Sail' }, { value: 'crest', label: 'Crest' }, { value: 'armor', label: 'Armor' },
     ],
   },
   {
@@ -360,6 +359,7 @@ export const PART_SLOTS = [
     id: 'pattern', label: 'Pattern', items: [
       { value: 'none', label: 'Plain' }, { value: 'stripes', label: 'Stripes' }, { value: 'spots', label: 'Spots' },
       { value: 'belly', label: 'Belly' }, { value: 'gradient', label: 'Gradient' },
+      { value: 'rosettes', label: 'Rosettes' }, { value: 'patches', label: 'Patches' }, { value: 'socks', label: 'Socks' },
     ],
   },
 ];
@@ -371,17 +371,25 @@ export const traits = {
 };
 export const dimensions = {
   headScale: ['Head size', .55, 1.65],
+  bodyLength: ['Body length', .7, 1.6],
   legLength: ['Leg length', .65, 1.65], legWidth: ['Leg thickness', .5, 1.65],
   armLength: ['Arm length', .5, 1.6], armWidth: ['Arm thickness', .5, 1.75],
+  tailLength: ['Tail length', .5, 2.0],
+  hornLength: ['Horn length', .4, 1.8],
+  earLength: ['Ear length', .5, 1.8],
+  wingSpan: ['Wing span', .6, 1.6],
   intensity: ['Element strength', .1, 1.5],
 };
 export const DEFAULT_ASSEMBLY = {
   elemental: false, element: 'fire', substance: 'natural', metabolism: 'aerobic',
-  headScale: 1, legLength: 1, legWidth: 1, armLength: 1, armWidth: 1, intensity: 1,
+  headScale: 1, bodyLength: 1, legLength: 1, legWidth: 1, armLength: 1, armWidth: 1,
+  tailLength: 1, hornLength: 1, earLength: 1, wingSpan: 1, intensity: 1,
   legPairs: [], armPairs: [],
   name: 'My creature',
   color: '#8a6a4a',
   accent: '#efe0bd',
+  hornColor: '',
+  eyeColor: '',
   surface: 'fur',
   pattern: 'none',
   bodySize: 1,
@@ -390,6 +398,7 @@ export const DEFAULT_ASSEMBLY = {
   eyes: 'round',
   ears: 'pointed',
   horns: 'none',
+  extras: 'none',
   legsType: 'paw',
   legs: 4,
   armsType: 'short',
@@ -406,6 +415,30 @@ const LEGACY = {
   wings: { large: 'bat' },
   surface: { none: 'smooth' },
 };
+
+function normHex(v) {
+  if (typeof v !== 'string') return '';
+  const s = v.trim().toLowerCase();
+  if (/^#[0-9a-f]{6}$/.test(s)) return s;
+  if (/^#[0-9a-f]{3}$/.test(s)) return '#' + s.slice(1).split('').map((ch) => ch + ch).join('');
+  return '';
+}
+
+export function resolveHornColor(cfg = {}) {
+  const own = normHex(cfg.hornColor);
+  if (own) return own;
+  try {
+    return '#' + new THREE.Color(cfg.color || '#8a6a4a').multiplyScalar(0.45).getHexString();
+  } catch (_) {
+    return '#3a2c20';
+  }
+}
+
+export function resolveEyeColor(cfg = {}) {
+  const own = normHex(cfg.eyeColor);
+  if (own) return own;
+  return cfg.eyes === 'glow' ? normHex(cfg.accent) || '#efe0bd' : '#121216';
+}
 
 export function partItemLabel(slotId, value) {
   const slot = PART_SLOTS.find((s) => s.id === slotId);
@@ -434,6 +467,8 @@ export function normalizeAssembly(cfg = {}) {
     const n = Number(out[key]);
     out[key] = Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : 1;
   }
+  out.hornColor = normHex(out.hornColor);
+  out.eyeColor = normHex(out.eyeColor);
   for (const [key,slot,count] of [['legPairs','legsType',6],['armPairs','armsType',3]]) {
     out[key] = Array.from({length:count}, (_,i) => SLOT_VALUES[slot].has(src[key]?.[i]) ? src[key][i] : '');
   }
@@ -460,6 +495,7 @@ export function randomAssembly(rng = Math.random) {
   const pick = (arr) => arr[Math.floor(rng() * arr.length)];
   const items = (slot) => PART_SLOTS.find((s) => s.id === slot).items.map((i) => i.value);
   const weighted = (arr, extra) => (rng() < 0.5 ? pick(extra) : pick(arr));
+  const step = (v) => Math.round(v * 20) / 20;
   const colors = COLOR_SWATCHES;
   const color = pick(colors).hex;
   let accent = pick(colors).hex;
@@ -473,21 +509,29 @@ export function randomAssembly(rng = Math.random) {
     name: randomName(rng),
     color,
     accent,
+    hornColor: rng() < .5 ? pick(colors).hex : '',
+    eyeColor: rng() < .5 ? pick(colors).hex : '',
     surface: pick(items('surface')),
-    pattern: weighted(items('pattern'), ['none', 'stripes', 'spots', 'belly', 'gradient']),
+    pattern: pick(items('pattern')),
     bodySize,
+    bodyLength: step(.85 + rng() * .4),
+    tailLength: step(.7 + rng() * .7),
+    hornLength: step(.7 + rng() * .7),
+    earLength: step(.7 + rng() * .7),
+    wingSpan: step(.8 + rng() * .5),
     body: pick(items('body')),
     head: pick(items('head')),
     eyes: weighted(items('eyes'), ['round', 'big', 'slit', 'multi', 'glow']),
-    ears: weighted(items('ears'), ['pointed', 'long', 'tufted', 'bat', 'round']),
-    horns: weighted(items('horns'), ['none', 'small', 'curved', 'antlers', 'spikes', 'crown', 'unicorn', 'large']),
+    ears: weighted(items('ears'), ['pointed', 'long', 'tufted', 'bat', 'round', 'droopy', 'fan', 'spiky']),
+    horns: weighted(items('horns'), ['none', 'small', 'curved', 'antlers', 'spikes', 'crown', 'unicorn', 'large', 'ram', 'rhino', 'swept', 'forked']),
+    extras: rng() < .55 ? 'none' : pick(items('extras').filter((v) => v !== 'none')),
     legsType: pick(items('legsType')),
     legs: legs === 0 && rng() < 0.65 ? 4 : legs,
     armsType: pick(items('armsType')),
     arms,
-    wings: weighted(items('wings'), ['none', 'none', 'bat', 'bird', 'insect', 'fairy']),
+    wings: weighted(items('wings'), ['none', 'none', 'bat', 'bird', 'insect', 'fairy', 'dragon', 'moth']),
     tail: pick(items('tail')),
-    back: weighted(items('back'), ['none', 'none', 'spikes', 'shell', 'mane', 'frill', 'plates', 'fins']),
+    back: weighted(items('back'), ['none', 'none', 'spikes', 'shell', 'mane', 'frill', 'plates', 'fins', 'sail', 'crest', 'armor']),
   });
 }
 
@@ -496,8 +540,10 @@ export const PARTS = {
   body: [...Object.keys(torsos),'round', 'long', 'stocky', 'blob', 'boxy', 'tubed'],
   legs: { min: 0, max: 12 },
   arms: { min: 0, max: 6 },
-  wings: ['none', 'bat', 'bird', 'insect', 'fairy'],
-  horns: ['none', 'small', 'large', 'curved', 'antlers', 'spikes', 'crown', 'unicorn'],
-  tail: ['none', 'short', 'long', 'bushy', 'club', 'spiked', 'fin', 'tentacle'],
+  wings: ['none', 'bat', 'bird', 'insect', 'fairy', 'dragon', 'moth'],
+  horns: ['none', 'small', 'large', 'curved', 'antlers', 'spikes', 'crown', 'unicorn', 'ram', 'rhino', 'swept', 'forked'],
+  tail: ['none', 'short', 'long', 'bushy', 'club', 'spiked', 'fin', 'tentacle', 'whip', 'paddle', 'plume', 'scorpion', 'multi'],
   surface: ['fur', 'hair', 'scales', 'feathers', 'chitin', 'metal', 'smooth'],
+  pattern: PATTERNS.slice(),
+  extras: ['none', 'tusks', 'whiskers', 'cheeks', 'beard', 'antennae'],
 };

@@ -56,6 +56,10 @@ export class ModularCreature extends CustomCreature {
     this._hasWings = false;
   }
 
+  setCoatQuality(tier) {
+    if (this.parts && this.parts.coatExtras) this.parts.coatExtras.visible = tier !== 'low';
+  }
+
   update(dt) {
     super.update(dt);
     const clip = this.currentClip || 'idle';

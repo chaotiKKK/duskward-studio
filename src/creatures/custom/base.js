@@ -208,7 +208,10 @@ export class CustomCreature {
         for (const m of mats) {
           if (!m) continue;
           if (m.userData?.sharedMat) continue;
-          for (const k of ['map', 'bumpMap', 'roughnessMap', 'alphaMap', 'emissiveMap']) m[k]?.dispose?.();
+          for (const k of ['map', 'bumpMap', 'roughnessMap', 'alphaMap', 'emissiveMap']) {
+            const tex = m[k];
+            if (tex && !tex.userData?.cached) tex.dispose?.();
+          }
           m.dispose?.();
         }
       }

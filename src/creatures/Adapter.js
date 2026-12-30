@@ -244,6 +244,9 @@ export class Adapter {
         this.animal.setLod?.(q.lod || 0);
       } catch (err) { /* quality is optional */ }
     }
+    if (this.kind === 'custom' && this.creature?.setCoatQuality) {
+      try { this.creature.setCoatQuality(q.coat); } catch (err) { /* quality is optional */ }
+    }
   }
 
   // ------------------------------------------------------------------ stage / inspection views

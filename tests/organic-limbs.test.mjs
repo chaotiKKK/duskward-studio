@@ -18,7 +18,7 @@ test('organic limbs have finite, smooth, continuous normals across UV seams', ()
   }
 });
 
-for (const legsType of ['paw','claw','hoof','thin','stubby','insect','fin']) {
+for (const legsType of ['paw','claw','hoof','thin','stubby','insect','fin','avian','crab','column','jointed']) {
   test(legsType + ' legs are mirrored, grounded and stable in motion', () => {
     for (const [body, legs, armsType] of [['long',4,'short'],['stocky',2,'claws'],['tubed',6,'long'],['round',12,'tentacle']]) {
       const c = buildCreature({body, legs, legsType, arms:2, armsType, pattern:'none'});

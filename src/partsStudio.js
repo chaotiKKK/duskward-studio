@@ -1,6 +1,6 @@
-import { traits, dimensions, PART_SLOTS, partItemLabel, normalizeAssembly } from './creatures/parts.js';
+import { traits, dimensions, PART_SLOTS, partItemLabel, normalizeAssembly, resolveHornColor, resolveEyeColor } from './creatures/parts.js';
 
-const BLUEPRINT_SLOTS = ['body', 'head', 'eyes', 'ears', 'horns', 'legsType', 'legs', 'armsType', 'arms', 'wings', 'tail', 'back', 'surface', 'pattern'];
+const BLUEPRINT_SLOTS = ['body', 'head', 'eyes', 'ears', 'horns', 'legsType', 'legs', 'armsType', 'arms', 'wings', 'tail', 'back', 'extras', 'surface', 'pattern'];
 
 export function partsStudioHTML({ cfg: rawCfg, saved = [], esc = (s) => String(s) }) {
   const cfg = normalizeAssembly(rawCfg);
@@ -32,6 +32,8 @@ export function partsStudioHTML({ cfg: rawCfg, saved = [], esc = (s) => String(s
     return `<div class="part-drop" data-drop-slot="${esc(id)}"><span>${esc(label)}</span><b>${esc(val)}</b></div>`;
   }).join('');
 
+  const hornShown = resolveHornColor(cfg);
+  const eyeShown = resolveEyeColor(cfg);
   const savedHtml = saved.length
     ? saved.map((c, i) => `<div class="saved-item"><span>${esc(c.name || 'Creature')}</span><button class="chip" type="button" data-action="creator-load" data-idx="${i}">Load</button><button class="chip" type="button" data-action="creator-delete" data-idx="${i}">Delete</button></div>`).join('')
     : '<p class="summary">No saved creatures yet.</p>';
@@ -48,7 +50,7 @@ export function partsStudioHTML({ cfg: rawCfg, saved = [], esc = (s) => String(s
       <label>Size <span id="cr-size-val">${cfg.bodySize.toFixed(2)}</span>
         <input id="cr-size" type="range" min="0.4" max="2.2" step="0.05" value="${cfg.bodySize}">
       </label>
-      <label class="parts-colors">Color <input id="cr-color" type="color" value="${esc(cfg.color || '#8a6a4a')}"> Accent <input id="cr-accent" type="color" value="${esc(cfg.accent || '#efe0bd')}"></label>
+      <label class="parts-colors">Coat <input id="cr-color" type="color" value="${esc(cfg.color || '#8a6a4a')}"> Accent <input id="cr-accent" type="color" value="${esc(cfg.accent || '#efe0bd')}"> Horns &amp; claws <input id="cr-horn-color" type="color" value="${esc(hornShown)}"> Eyes <input id="cr-eye-color" type="color" value="${esc(eyeShown)}"></label>
     </div>
     <div class="creator-grid parts-top">
       <label style="flex-direction:row;align-items:center"><input type="checkbox" role="switch" id="cr-elemental" ${cfg.elemental ? 'checked' : ''}> Elemental being</label>
@@ -59,6 +61,8 @@ export function partsStudioHTML({ cfg: rawCfg, saved = [], esc = (s) => String(s
       <div class="creator-grid">${sliders}${pairs}</div>
     </details>
     <style>
+      .parts-colors{flex-wrap:wrap;gap:8px 12px}
+      .parts-colors input[type=color]{width:34px;height:30px;padding:0;border-radius:6px;border:1px solid #444853;background:#151823}
       .studio-picker{display:flex;align-items:center;gap:8px;margin:12px 0;color:#d9dce6;font-size:12px}
       .studio-picker select{background:#151823;border:1px solid #444853;border-radius:8px;color:white;padding:8px;min-width:0}
       .studio-picker span{margin-left:auto;color:#ffbe8e}
@@ -127,6 +131,11 @@ export function refreshPartsStudio(app) {
   if (target) import('./assemblyPreview.js').then(({renderAssembly})=>{
     if(target.isConnected) renderAssembly(body,cfg);
   });
+  for (const [id, key] of [['cr-color', 'color'], ['cr-accent', 'accent'], ['cr-horn-color', 'hornColor'], ['cr-eye-color', 'eyeColor']]) {
+    const el = app.$('#' + id);
+    if (!el) continue;
+    el.value = key === 'hornColor' ? resolveHornColor(cfg) : key === 'eyeColor' ? resolveEyeColor(cfg) : (cfg[key] || el.value);
+  }
   const sizeOut = app.$('#cr-size-val');
   if (sizeOut) sizeOut.textContent = cfg.bodySize.toFixed(2);
 }
@@ -184,7 +193,7 @@ export function wirePartsStudio(app) {
       update({bodySize:Number(sizeEl.value)});
     });
   }
-  for (const [id, key] of [['cr-color', 'color'], ['cr-accent', 'accent']]) {
+  for (const [id, key] of [['cr-color', 'color'], ['cr-accent', 'accent'], ['cr-horn-color', 'hornColor'], ['cr-eye-color', 'eyeColor']]) {
     const el = app.$('#' + id);
     if (el) el.addEventListener('change', () => { update({[key]:el.value}); });
   }

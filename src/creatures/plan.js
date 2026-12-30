@@ -1,5 +1,5 @@
 import { fmt, clipLabel } from './Adapter.js';
-import { normalizeAssembly, partItemLabel } from './parts.js';
+import { normalizeAssembly, partItemLabel, resolveHornColor, resolveEyeColor } from './parts.js';
 
 export const withArticle = (name) => {
   const s = String(name || 'Creature').trim();
@@ -123,12 +123,13 @@ function customRowsFor(custom, adapter) {
     return {
       rows: [
         { label: 'Measurements', value: `${(info.heightCm || 0).toFixed(0)} cm tall`, detail: `${(info.lengthCm || 0).toFixed(0)} cm long` },
-        { label: 'Body', value: partItemLabel('body', a.body), detail: `${partItemLabel('surface', a.surface)} coat · ${partItemLabel('pattern', a.pattern)} pattern` },
-        { label: 'Head', value: partItemLabel('head', a.head), detail: `Eyes: ${partItemLabel('eyes', a.eyes)} · Ears: ${partItemLabel('ears', a.ears)}` },
+        { label: 'Body', value: partItemLabel('body', a.body), detail: `${partItemLabel('surface', a.surface)} coat · ${partItemLabel('pattern', a.pattern)} pattern · ${a.bodyLength.toFixed(2)}× length` },
+        { label: 'Head', value: partItemLabel('head', a.head), detail: `Eyes: ${partItemLabel('eyes', a.eyes)} · Ears: ${partItemLabel('ears', a.ears)}${a.extras !== 'none' ? ` · Extras: ${partItemLabel('extras', a.extras)}` : ''}` },
         { label: 'Horns', value: partItemLabel('horns', a.horns), detail: `Size ${a.bodySize.toFixed(2)}×` },
         { label: 'Legs', value: legLine, detail: `Arms: ${armLine}` },
         { label: 'Wings', value: partItemLabel('wings', a.wings), detail: `Tail: ${partItemLabel('tail', a.tail)}` },
         { label: 'Back & extras', value: partItemLabel('back', a.back), detail: 'Drag & drop assembly' },
+        { label: 'Colours', value: `${partItemLabel('surface', a.surface)} · ${a.color}`, detail: `Accent ${a.accent} · Horn ${resolveHornColor(a)} · Eyes ${resolveEyeColor(a)}` },
         { label: 'Wireframe', value: `${tris} tris`, detail: `${stats.parts} hand-assembled parts` },
         { label: 'Motion', value: 'Idle', detail: 'Walk · Run · Jump · Fly · Attack · Roar' },
       ],

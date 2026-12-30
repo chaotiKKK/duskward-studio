@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(AppUpdaterPlugin.class);
         registerPlugin(DuskwardFilesPlugin.class);
+        registerPlugin(DuskwardDisplayPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(
             this,

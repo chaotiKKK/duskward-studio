@@ -17,7 +17,7 @@ import { buildShareUrl } from './challenge.js';
 import { setupUpdater, handleUpdateClick } from './updates.js';
 import { isOnlineEnabled, ensureSignedIn, saveCreatureOnline, fetchPublicCreatures, syncLocalCreatures, deleteCreatureOnline, updateCreatureOnline, getCurrentUser } from './online.js';
 import { pickMoodAction } from './creatures/moods.js';
-import { isNativeAndroid, nativeFiles, saveBlobNative, savedLocationNote } from './native.js';
+import { isNativeAndroid, nativeFiles, saveBlobOnAndroid, getNativeFullscreen } from './native.js';
 const { esc, sleep, LOGO, ICONS, ico, TOOL_DEFS, HERO_CARDS, LEVEL_ROW_DEFS, FX_PRESETS, GIZMO, DEFAULT_LOADING_TEXT } = C;
 
 export class App extends RenderMixin {
@@ -419,6 +419,13 @@ export class App extends RenderMixin {
     this.root.addEventListener('contextmenu', (e) => {
       if (e.target && e.target.closest && e.target.closest('.touch-pad')) e.preventDefault();
     });
+    if (isNativeAndroid()) {
+      // Android can restore the system bars while the app is in the background (app switch,
+      // home button). Re-read the real bar state when the app comes back to the foreground.
+      const sync = () => { if (!document.hidden) this.syncNativeFullscreen(); };
+      document.addEventListener('visibilitychange', sync);
+      window.addEventListener('focus', sync);
+    }
   }
 
   onResize() {
@@ -538,8 +545,30 @@ export class App extends RenderMixin {
     else this.$('#gl')?.focus();
   }
 
+  setNativeFullscreenState(hidden) {
+    this._nativeFullscreen = !!hidden;
+    const label = hidden ? 'Exit fullscreen' : 'Toggle fullscreen';
+    const item = this.root.querySelector('.more-item[data-action="fullscreen"] span');
+    if (item) item.textContent = label;
+    const btn = this.root.querySelector('.top-actions > [data-action="fullscreen"]');
+    if (btn) {
+      btn.setAttribute('title', label);
+      btn.setAttribute('aria-label', label);
+    }
+  }
+
+  /** Re-read the real system bar state from Android and update the UI state. */
+  async syncNativeFullscreen() {
+    if (!isNativeAndroid() || this._fullscreenBusy) return;
+    const seq = this._fullscreenSeq = (this._fullscreenSeq || 0) + 1;
+    const hidden = await getNativeFullscreen();
+    if (hidden === null || this._fullscreenBusy || seq !== this._fullscreenSeq) return;
+    this.setNativeFullscreenState(hidden);
+  }
+
   async toggleFullscreen() {
     if (this._fullscreenBusy) return;
+    this._fullscreenSeq = (this._fullscreenSeq || 0) + 1;
     this._fullscreenBusy = true;
     try {
       if (isNativeAndroid()) {
@@ -548,7 +577,7 @@ export class App extends RenderMixin {
           const next = !this._nativeFullscreen;
           if (next) await SystemBars.hide({ animation: 'NONE' });
           else await SystemBars.show({ animation: 'NONE' });
-          this._nativeFullscreen = next;
+          this.setNativeFullscreenState(next);
           return;
         } catch (_) { /* fall through to the browser API */ }
       }
@@ -804,17 +833,14 @@ export class App extends RenderMixin {
     const d = new Date();
     const pad = (n) => String(n).padStart(2, '0');
     const filename = `duskward-${slug}-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`;
-    canvas.toBlob((blob) => {
+    canvas.toBlob(async (blob) => {
       if (!blob) { this.showToast('Could not save the screenshot.'); return; }
       const file = typeof File !== 'undefined' ? new File([blob], filename, { type: 'image/png' }) : null;
-      if (isNativeAndroid()) {
-        saveBlobNative(blob, filename, 'image/png')
-          .then((res) => {
-            this.showToast(`Screenshot saved — <b>${esc(filename)}</b>${esc(savedLocationNote(res))}`, 3800);
-          })
-          .catch((err) => this.showToast('Could not save the screenshot: ' + esc(err.message || String(err)), 4400));
-        return;
-      }
+      const native = await saveBlobOnAndroid(this, blob, filename, {
+        savedMsg: `Screenshot saved — <b>${esc(filename)}</b>`,
+        failedMsg: 'Could not save the screenshot',
+      });
+      if (native !== null) return;
       if (file && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
         navigator.share({ files: [file], title: 'Duskward Studio screenshot' })
           .then(() => this.showToast('Screenshot shared.', 2400))
@@ -1238,12 +1264,21 @@ export class App extends RenderMixin {
   }
 
   applyPartChoice(slot, value) {
-    const cfg = normalizeAssembly(this.state.partsCfg || {});
+    const prev = normalizeAssembly(this.state.partsCfg || {});
+    const cfg = { ...prev };
     if (slot === 'legs' || slot === 'arms') cfg[slot] = Number(value) || 0;
     else cfg[slot] = value;
-    this.state.partsCfg = normalizeAssembly(cfg);
+    const next = normalizeAssembly(cfg);
+    if (JSON.stringify(prev) !== JSON.stringify(next)) {
+      const history = this._partsUndo || (this._partsUndo = []);
+      history.push(prev);
+      if (history.length > 40) history.shift();
+    }
+    this.state.partsCfg = next;
     this._dragPart = null;
     refreshPartsStudio(this);
+    const undoBtn = this.$('#parts-undo');
+    if (undoBtn) undoBtn.disabled = (this._partsUndo || []).length === 0;
   }
 
   surpriseCreator() {
