@@ -35,7 +35,7 @@ function freePort() {
   });
 }
 
-test('photo import: local segmentation, editable mask, 3D model, library, GLB roundtrip and mobile', { timeout: 420000 }, async () => {
+test('photo import: local segmentation, editable mask, 3D model, library, GLB roundtrip and mobile', { timeout: 600000 }, async () => {
 const port = await freePort();
 const server = await createServer({
   root, logLevel: 'error',
@@ -135,8 +135,9 @@ try {
   await page.waitForFunction(() => {
     const a = window.__duskward;
     return !!a && !a.state.photoOpen && a.state.recipe?.custom === 'photo' && !a.state.building && !!a.state.adapter && a.state.adapter.creature?.constructor?.name === 'PhotoCreature';
-  }, null, { timeout: 60000 });
-  await page.waitForFunction(() => { const a = window.__duskward; return !a.state.building && !a.state.replay.active && a.state.adapter?.stage === 'final'; }, null, { timeout: 60000 });
+  }, null, { timeout: 120000 });
+  // Software-rendered CI runners can drop below 2 fps, which slows the build replay.
+  await page.waitForFunction(() => { const a = window.__duskward; return !a.state.building && !a.state.replay.active && a.state.adapter?.stage === 'final'; }, null, { timeout: 240000 });
   const built = await page.evaluate(() => {
     const a = window.__duskward, c = a.state.adapter.creature;
     const recs = a.state.savedCreatures.filter((x) => x.photoId);
