@@ -1,7 +1,7 @@
-# Google Play listing — Duskward Studio 1.0.23
+# Google Play listing — Duskward Studio 1.0.24
 
 Everything below is ready to paste into Play Console after the app is created.
-The signed Android App Bundle is `release/Duskward.Studio-1.0.23-release.aab`
+The signed Android App Bundle is `release/Duskward.Studio-1.0.24-release.aab`
 (local build output, not committed).
 
 ## App details
@@ -44,6 +44,16 @@ FEATURES
 • Screenshot export and share links that reopen your build
 • Touch controls made for phones
 • Automatic quality mode keeps play smooth on slower devices
+```
+
+## What's new (release notes for 1.0.24)
+
+```
+• New creature creator with a part library: drag parts onto your creature or click them to build
+• 88 parts in 14 groups: body shapes, heads, eyes, ears, horns, leg and arm styles, wings, tails, back extras, coats and patterns
+• New colour and accent picker, size slider and saved part assemblies
+• "Surprise me" makes far more varied creatures, in the creator and in the main studio
+• Legs and tails on modular creatures fixed: creatures stand on their feet and the tail sits at the back
 ```
 
 ## What's new (release notes for 1.0.23)
@@ -172,7 +182,7 @@ Upload these before you submit:
 
 1. Create the app in Play Console with package name `com.duskward.studio`.
 2. Go to **Test and release → Production → Create new release**.
-3. Upload `release/Duskward.Studio-1.0.23-release.aab`.
+3. Upload `release/Duskward.Studio-1.0.24-release.aab`.
 4. Paste the release notes above under "What's new".
 5. Complete the store listing and forms, then submit for review.
 6. Google Play handles all future updates for Play installs. Keep the same upload key (`.signing/android-release.jks`) for every new bundle.
