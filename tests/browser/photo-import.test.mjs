@@ -7,7 +7,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { chromium } from 'playwright-core';
-import * as THREE from 'three';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const chromeCandidates = [
@@ -26,17 +25,6 @@ assert.ok(chromePath, `No Chrome found. Set CHROME_PATH. Tried: ${chromeCandidat
 const outDir = path.join(os.tmpdir(), 'duskward-photo-check');
 fs.mkdirSync(outDir, { recursive: true });
 
-const server = await createServer({
-  root, logLevel: 'error',
-  server: { host: '127.0.0.1', port: 5392, strictPort: true },
-  optimizeDeps: { include: ['three/addons/loaders/GLTFLoader.js', 'three/addons/exporters/GLTFExporter.js'] },
-});
-await server.listen();
-const baseUrl = server.resolvedUrls.local[0].replace(/\/$/, '');
-const browser = await chromium.launch({ executablePath: chromePath, headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
-const errors = [];
-page.on('pageerror', (e) => errors.push(String(e)));
 const check = (name, ok, extra = '') => assert.ok(ok, `${name}${extra ? ' :: ' + extra : ''}`);
 
 function freePort() {
@@ -54,6 +42,9 @@ const server = await createServer({
   server: { host: '127.0.0.1', port, strictPort: true },
   optimizeDeps: { include: ['three/addons/loaders/GLTFLoader.js', 'three/addons/exporters/GLTFExporter.js'] },
 });
+const sockets = new Set();
+server.httpServer?.on('connection', (s) => { sockets.add(s); s.on('close', () => sockets.delete(s)); });
+server.httpServer?.on('upgrade', (req, s) => { sockets.add(s); s.on('close', () => sockets.delete(s)); });
 await server.listen();
 let browser;
 let page;
@@ -245,6 +236,7 @@ try {
   // Never let a stuck browser or socket keep the test runner alive.
   const limit = (p, ms) => Promise.race([Promise.resolve(p).catch(() => {}), new Promise((r) => setTimeout(r, ms))]);
   await limit(browser?.close(), 8000);
+  for (const s of sockets) { try { s.destroy(); } catch (_) { /* ignore */ } }
   try { server.httpServer?.closeAllConnections?.(); } catch (_) { /* ignore */ }
   await limit(server.close(), 5000);
 }
