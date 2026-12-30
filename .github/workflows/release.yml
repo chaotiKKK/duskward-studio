@@ -252,19 +252,19 @@ jobs:
             echo '::error::APK signature verification failed.'
             exit 1
           fi
-          if printf '%s\n' "$APKSIGNER_OUTPUT" | grep -q 'Signer #1 certificate DN: CN=Android Debug'; then
+          if [[ "$APKSIGNER_OUTPUT" == *'Signer #1 certificate DN: CN=Android Debug'* ]]; then
             echo '::error::APK is signed with the debug certificate.'
             exit 1
           fi
           echo 'APK signature verified.'
 
-          if ! JARSIGNER_OUTPUT="$(jarsigner -J-Duser.language=en -J-Duser.country=US -verify "$AAB" 2>&1)"; then
-            printf '%s\n' "$JARSIGNER_OUTPUT"
-            echo '::error::AAB signature verification failed.'
-            exit 1
-          fi
-          if ! printf '%s\n' "$JARSIGNER_OUTPUT" | grep -q 'jar verified'; then
-            printf '%s\n' "$JARSIGNER_OUTPUT"
+          # jarsigner exits non-zero when the manifest is not the first entry of the
+          # bundle, although the signature itself is valid. Check the result text.
+          set +e
+          JARSIGNER_OUTPUT="$(jarsigner -J-Duser.language=en -J-Duser.country=US -verify "$AAB" 2>&1)"
+          set -e
+          if [[ "$JARSIGNER_OUTPUT" != *'jar verified.'* ]]; then
+            printf '%s\n' "$JARSIGNER_OUTPUT" | grep -vE 'is signed in JarFile but is not signed in JarInputStream' | head -n 60
             echo '::error::AAB is not signed or its signature is not verified.'
             exit 1
           fi
